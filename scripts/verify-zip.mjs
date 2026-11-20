@@ -1,6 +1,6 @@
 // 用宿主真实安装器代码校验打包结果（只读，不安装）。
 // 用法：node scripts/pack.mjs && node scripts/verify-zip.mjs
-// 需要 Tavern 已安装；宿主路径可用 TAUNT_TAVERN_PLUGIN_DIR 覆盖。
+// 需要 Tavern 已安装；宿主路径可用 TAVERN_PLUGIN_DIR 覆盖。
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'

@@ -22,12 +22,12 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-slots"
+        "dsh-tavern-plugin"
       ]
     }
   },
   "scripts": {
-    "test": "node test/ticket-01.test.mjs && node test/ticket-01-rpc.test.mjs && node test/ticket-02.test.mjs && node test/ticket-02-repair.test.mjs && node test/ticket-02-budget.test.mjs && node test/ticket-02-torn.test.mjs && node test/ticket-02-legacy.test.mjs && node test/ticket-02-state.test.mjs && node test/ticket-03.test.mjs && node test/ticket-03-repair.test.mjs && node test/ticket-04.test.mjs && node test/ticket-04-repair.test.mjs && node test/ticket-05.test.mjs && node test/ticket-05-repair.test.mjs && node test/ticket-07.test.mjs && node test/ticket-07-repair.test.mjs && node test/ticket-07-partial.test.mjs && node test/ticket-09.test.mjs && node test/ticket-09-provenance.test.mjs && node test/ticket-10.test.mjs && node test/ticket-10-repair.test.mjs && node test/ticket-10-gate.test.mjs && node test/ticket-10-direct.test.mjs && node test/ticket-06.test.mjs && node test/ticket-06-repair.test.mjs && node test/ticket-08.test.mjs && node test/ticket-08-repair.test.mjs && node test/review-repair.test.mjs && node test/ticket-12.test.mjs && node test/ticket-13.test.mjs",
+    "test": "node test/compatibility.test.mjs && node test/ticket-01.test.mjs && node test/ticket-01-rpc.test.mjs && node test/ticket-02.test.mjs && node test/ticket-02-repair.test.mjs && node test/ticket-02-budget.test.mjs && node test/ticket-02-torn.test.mjs && node test/ticket-02-legacy.test.mjs && node test/ticket-02-state.test.mjs && node test/ticket-03.test.mjs && node test/ticket-03-repair.test.mjs && node test/ticket-04.test.mjs && node test/ticket-04-repair.test.mjs && node test/ticket-05.test.mjs && node test/ticket-05-repair.test.mjs && node test/ticket-07.test.mjs && node test/ticket-07-repair.test.mjs && node test/ticket-07-partial.test.mjs && node test/ticket-09.test.mjs && node test/ticket-09-provenance.test.mjs && node test/ticket-10.test.mjs && node test/ticket-10-repair.test.mjs && node test/ticket-10-gate.test.mjs && node test/ticket-10-direct.test.mjs && node test/ticket-06.test.mjs && node test/ticket-06-repair.test.mjs && node test/ticket-08.test.mjs && node test/ticket-08-repair.test.mjs && node test/review-repair.test.mjs && node test/ticket-12.test.mjs && node test/ticket-13.test.mjs && node test/next-02.test.mjs",
     "pack": "node scripts/pack.mjs"
   }
 }

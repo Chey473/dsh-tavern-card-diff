@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import zlib from 'node:zlib'
+import { mock } from 'node:test'
 
 import { createFakeHost } from './fake-tavern.mjs'
 import { apply as pluginApply, name as pluginName, inject as pluginInject } from '../lib/index.mjs'
@@ -169,10 +170,10 @@ await check('先采集成功基线，再记录变更；旧新值与缺失/null �
 
 // ------------------------------------------- 合并窗口、通知次数、读前冲刷
 
-await check('1.5 秒窗口合并、通知次数、读前冲刷、连续采集不倒序不重复', scenario(async dir => {
+await check('滑动窗口合并、通知次数、读前冲刷、连续采集不倒序不重复', scenario(async dir => {
   const host = createFakeHost({ dir })
   host.addCard(CARD, baseCard())
-  const ctx = await startPlugin(host)
+  const ctx = await startPlugin(host, { notifyWindowMs: 300 })
 
   await host.setField(CARD, '/data/description', '第一改')
   await host.setField(CARD, '/data/first_mes', '第二改')
@@ -200,8 +201,111 @@ await check('1.5 秒窗口合并、通知次数、读前冲刷、连续采集不
   assert.deepEqual(seqs, [...seqs].sort((a, b) => a - b), '序号必须递增')
   assert.equal(new Set(seqs).size, seqs.length, '不得重复追加')
   assert.equal(timeline.entries.length, 4)
-  assert.equal(timeline.entries[3].changes[0].to.value, '第五改')
+  assert.deepEqual(timeline.entries.slice(2).map(e => [e.changes[0].from.value, e.changes[0].to.value]),
+    [['未等窗口', '第四改'], ['第四改', '第五改']])
   ctx.disposeAll()
+}))
+
+// ---------------------------------------------------- 下一版保存与采集分组验收
+
+const entry = (id, content, keys = ['旧词']) => ({ id, name: id, content, keys: keys })
+const bookCard = () => baseCard({ character_book: { entries: ['甲', '乙', '丙'].map(id => entry(id, '旧正文')) } })
+const history = async host => (await host.call('card-diff:timeline', { card: CARD })).entries
+
+async function saveBook(host, index, patch) {
+  const raw = await host.tavern.readCardRaw({ card: CARD })
+  Object.assign(raw.data.character_book.entries[index], patch)
+  // 公开保存接口允许整体保存 data，不允许写世界书的条目级指针。
+  return host.tavern.updateCardRaw({ card: CARD, operations: [{ op: 'set', path: '/data', value: raw.data }] })
+}
+
+const values = change => [change.path, change.from.value, change.to.value]
+
+await check('世界书不同条目增删同窗，新增条目再改必须分窗', scenario(async dir => {
+  const host = createFakeHost({ dir }).addCard(CARD, bookCard())
+  const ctx = await startPlugin(host, { notifyWindowMs: 30_000 })
+  try {
+    await host.mutate(CARD, raw => raw.data.character_book.entries.unshift(entry('丁', '初稿')))
+    await host.mutate(CARD, raw => raw.data.character_book.entries.push(entry('戊', '初稿')))
+    await host.mutate(CARD, raw => raw.data.character_book.entries.splice(1, 1))
+    await saveBook(host, 0, { content: '定稿' })
+    const records = await history(host)
+    assert.deepEqual(records.map(row => row.notifications), [3, 1])
+    assert.deepEqual(records[1].changes.map(values), [['/character_book/entries/0/content', '初稿', '定稿']])
+  } finally { ctx.disposeAll() }
+}))
+
+await check('官方保存：同一条目的正文和触发词分别记录可靠的前后值', scenario(async dir => {
+  const host = createFakeHost({ dir }).addCard(CARD, bookCard())
+  const ctx = await startPlugin(host, { notifyWindowMs: 30_000 })
+  try {
+    await saveBook(host, 0, { content: '新正文' })
+    await saveBook(host, 0, { keys: ['新词'] })
+    const records = await history(host)
+    assert.deepEqual(records.map(record => record.changes.map(values)), [
+      [['/character_book/entries/0/content', '旧正文', '新正文']],
+      [['/character_book/entries/0/keys/0', '旧词', '新词']],
+    ])
+    await saveBook(host, 0, { keys: ['再改词'] })
+    const after = await history(host)
+    assert.equal(after.length, 3)
+    assert.deepEqual(after.slice(0, 2), records, '后续保存不得改写已落盘历史')
+  } finally { ctx.disposeAll() }
+}))
+
+await check('官方保存：缺失中间快照时只记录实际观察到的前后值', scenario(async dir => {
+  const host = createFakeHost({ dir }).addCard(CARD, bookCard())
+  const ctx = await startPlugin(host, { notifyWindowMs: 30_000 })
+  try {
+    await host.silentField(CARD, '/data/character_book/entries/0/content', '未采到的正文')
+    await saveBook(host, 0, { content: '最终正文', keys: ['最终词'] })
+    assert.deepEqual((await history(host)).map(record => record.changes.map(values)), [[
+      ['/character_book/entries/0/content', '旧正文', '最终正文'],
+      ['/character_book/entries/0/keys/0', '旧词', '最终词'],
+    ]])
+  } finally { ctx.disposeAll() }
+}))
+
+await check('官方保存：0/25/50 秒合并，重复通知和同值保存不续窗', scenario(async dir => {
+  const host = createFakeHost({ dir }).addCard(CARD, bookCard())
+  const ctx = await startPlugin(host, { notifyWindowMs: 30_000 })
+  const clock = mock.method(performance, 'now', () => elapsed)
+  let elapsed = 0
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const advance = ms => { elapsed += ms; mock.timers.tick(ms) }
+  const count = async () => (await host.call('card-diff:overview')).cards[0].entries
+  try {
+    await saveBook(host, 0, { content: '甲正文' })
+    advance(25_000)
+    await saveBook(host, 1, { content: '乙正文' })
+    advance(25_000)
+    await saveBook(host, 2, { content: '丙正文' })
+    advance(29_999)
+    await host.repeatNotification(CARD)
+    await saveBook(host, 2, { content: '丙正文' })
+    assert.equal(await count(), 0, '静默期满前不能结算')
+    advance(2)
+    // 定时器已触发，等待异步历史写入；这里不能用会提前结算的 timeline。
+    mock.timers.reset()
+    for (let i = 0; i < 100 && await count() === 0; i++) await wait(10)
+    assert.equal(await count(), 1, '重复通知和同值保存不得推迟原定结算')
+    await saveBook(host, 0, { keys: ['到期后新词'] })
+    assert.deepEqual((await history(host)).map(record => record.changes.map(values)), [
+      [
+        ['/character_book/entries/0/content', '旧正文', '甲正文'],
+        ['/character_book/entries/1/content', '旧正文', '乙正文'],
+        ['/character_book/entries/2/content', '旧正文', '丙正文'],
+      ],
+      [['/character_book/entries/0/keys/0', '旧词', '到期后新词']],
+    ])
+    await host.repeatNotification(CARD)
+    await saveBook(host, 0, { keys: ['到期后新词'] })
+    assert.equal((await history(host)).length, 2, '无变化不得产生独立历史')
+  } finally {
+    ctx.disposeAll()
+    mock.timers.reset()
+    clock.mock.restore()
+  }
 }))
 
 // ---------------------------------------------------- 采集间隔 / 版本不一致

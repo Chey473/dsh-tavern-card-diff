@@ -72,6 +72,7 @@ export function createFakeHost({ dir }) {
   }
 
   const api = {
+    apiVersion: 7,
     async listCards() {
       record.calls.push('listCards')
       return [...cards.entries()].map(([id, card]) => ({
@@ -213,6 +214,7 @@ export function createFakeHost({ dir }) {
     handlerCount() { return handlers.size },
     handlerNames() { return [...handlers.keys()] },
     notifyCount() { return changeHandlers.size },
+    repeatNotification: notify,
     async settle() { await new Promise(resolve => setTimeout(resolve, 0)) },
   }
 }

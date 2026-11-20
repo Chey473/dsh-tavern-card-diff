@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { createFakeHost } from './fake-tavern.mjs'
 import { apply as pluginApply } from '../lib/index.mjs'
+import { textDiffOf } from '../lib/text.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MAX_RESULT = 4 * 1024 * 1024
@@ -482,10 +483,21 @@ await check('侧栏：版本时间线列出留存版本，可指定旧/新并用
           card: args.card, from: { seq: args.from, origin: 'first-capture' }, to: { seq: args.to, origin: 'observe', at: '2026-11-15T10:00:03.000Z' },
           changes: [{ path: '/description', kind: 'changed', group: 'core', from: { present: true, value: '旧' }, to: { present: true, value: '新' } }],
           total: 1, next: null, offset: 0, ratio: 1, large: true, complete: true,
+          ...(args.from === 2 || args.from === 0 ? {
+            changes: [
+              { path: '/description', kind: 'changed', group: 'core' },
+              { path: '/character_book/entries/0/content', kind: 'changed', group: 'worldbook' },
+              { path: '/character_book/entries/1/content', kind: 'changed', group: 'worldbook' },
+            ], total: 3,
+          } : {}),
           groups: [{ id: 'core', label: '核心字段', count: 1, open: true }],
         }
       }
       if (name === 'card-diff:compare-text') {
+        if (args.path.endsWith('/0/content')) return textDiffOf('甲保留文字乙', '丙保留文字丁')
+        if (args.path.endsWith('/1/content')) return args.offset
+          ? { rows: [{ kind: 'same', text: '合成末页' }], next: null }
+          : { ...textDiffOf('甲' + '保'.repeat(9000), '乙' + '保'.repeat(9000), args), next: 7 }
         return {
           card: args.card, from: args.from, to: args.to, path: args.path, present: { from: true, to: true },
           rows: [
@@ -505,19 +517,21 @@ await check('侧栏：版本时间线列出留存版本，可指定旧/新并用
   assert.match(text, /版本时间线|改卡历史/, '侧栏必须渲染面板：' + text.slice(0, 120))
   for (const seq of [0, 1, 2, 3]) assert.match(text, new RegExp('#' + seq + '(\\D|$)'), '版本 #' + seq + ' 必须在时间线里可选')
 
+  const disclosure = flatten(tree).find(node => node.type === 'details' && node.props['data-version-timeline'])
+  assert.ok(disclosure?.props.open, '版本时间线默认展开并可原生折叠')
+  assert.deepEqual(flatten(disclosure).filter(node => node.props?.['data-version'] !== undefined).map(node => node.props['data-version']), [3, 2, 1, 0])
   const buttons = buttonsOf(tree)
   const older = buttons.find(node => labelOf(node) === '设为旧' && String(flatten(node).length) !== '')
   const setNew = buttons.filter(node => labelOf(node) === '设为新')
   assert.ok(setNew.length >= 3, '每个留存版本都能被设为并排的新侧')
   assert.ok(buttons.some(node => /放大查看/.test(labelOf(node))), '必须有放大查看入口')
 
-  // 版本行按 seq 升序：#0 基线、#1..#3 三个记录。把 #1 设为旧（第二个「设为旧」），#3 已是新。
-  // 版本行按 seq 升序：#0 基线、#1..#3 三条记录；默认旧侧 #2、新侧 #3。
+  // 默认旧侧 #2、新侧 #3；从 #1 那一行切换旧侧。
   const setFromList = buttons.filter(node => labelOf(node) === '设为旧')
   assert.equal(setFromList.length, 3, '仍可改选的旧侧版本：' + setFromList.length)
   assert.equal(buttons.filter(node => labelOf(node) === '旧 ✓').length, 1, '当前旧侧只有一个')
-  // 第 2 个「设为旧」属于 #1（#0 是第一个、#2 是第三个）。
-  await setFromList[1].props.onClick({ preventDefault() {} })
+  const versionOne = flatten(disclosure).find(node => node.props?.['data-version'] === 1)
+  await buttonsOf(versionOne).find(node => labelOf(node) === '设为旧').props.onClick({ preventDefault() {} })
   const afterFrom = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 'session-1' }), 'panel')
   assert.match(textOfTree(afterFrom), /对比 #1 → #3/, '设为旧必须选中 #1：' + textOfTree(afterFrom).slice(0, 300))
 
@@ -560,6 +574,42 @@ await check('侧栏：版本时间线列出留存版本，可指定旧/新并用
   const compareCalls = calls.filter(([name]) => name === 'card-diff:compare')
   assert.ok(compareCalls.length >= 1)
   assert.ok(compareCalls.every(([, args]) => args.card === CARD && args.from === 1 && args.to === 3), '全屏层对比 #1 → #3：' + JSON.stringify(compareCalls.map(([, args]) => args)))
+
+  const baselineRow = flatten(disclosure).find(node => node.props?.['data-version'] === 0)
+  await buttonsOf(baselineRow).find(node => labelOf(node) === '设为旧').props.onClick({ preventDefault() {} })
+  const manualPanel = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 'session-1' }), 'panel')
+  const manualButton = buttonsOf(manualPanel).find(node => /放大查看（全屏并排）/.test(labelOf(node)))
+  manualButton.props.onClick()
+  const manual = await fake.render(overlays.at(-1).render({ close: hostClose }), 'manual-compare')
+  assert.match(textOfTree(manual), /同卡两版并排对比/)
+  assert.equal(flatten(manual).find(node => node?.props?.['data-view'] === 'compare').props.style.background, 'var(--dsw-specific-sidebar-fill)', '弹层沿用 Tavern 底色')
+  assert.equal(flatten(manual).filter(node => node?.props?.['data-diff-mode'] === 'inline').length, 2, '手选 #0 → #3：世界书正文无需先展开组')
+
+  const enlarge = buttonsOf(afterFrom).find(node => labelOf(node) === '放大查看')
+  await enlarge.props.onClick({})
+  const detail = await fake.render(overlays.at(-1).render({ close: hostClose }), 'single-entry')
+  assert.match(textOfTree(detail), /新的一行/, '单条放大无需再点读取正文')
+  const sections = tree => flatten(tree).filter(node => node?.props?.['data-compare-path']?.includes('character_book'))
+  assert.equal(sections(detail).length, 2, '世界书组内不止首条自动打开')
+  const modes = tree => flatten(tree).flatMap(node => node?.props?.['data-diff-mode'] || [])
+  const [short, long] = sections(detail)
+  assert.deepEqual(modes(short), ['inline'])
+  assert.equal(flatten(short).find(node => node?.props?.['data-diff-mode'] === 'inline').props.style?.maxWidth, undefined, '行内正文由可用列宽决定，不设字符宽度上限')
+  const marked = flatten(short).filter(node => node?.props?.style?.borderRadius === '2px').map(labelOf)
+  assert.deepEqual(marked, ['甲', '乙', '丙', '丁'])
+  assert.ok(flatten(short).some(node => node?.props?.['aria-label'] === '删除'))
+  assert.ok(flatten(short).some(node => node?.props?.style?.overflowWrap === 'anywhere'))
+  assert.equal(buttonsOf(detail).find(node => labelOf(node) === '关闭').props.autoFocus, true)
+  assert.match(textOfTree(detail), /:focus-visible/)
+  await buttonsOf(short).find(node => labelOf(node) === '并排').props.onClick()
+  const renderDetail = () => fake.render(overlays.at(-1).render({ close: hostClose }), 'single-entry')
+  const [split] = sections(await renderDetail())
+  assert.deepEqual(modes(split), ['split'])
+  assert.ok(flatten(split).some(node => node?.props?.style?.gridTemplateColumns === 'repeat(2, minmax(0, 1fr))'))
+  assert.match(textOfTree(long), /省略/)
+  assert.doesNotMatch(textOfTree(long), /全文/)
+  await buttonsOf(long).find(node => labelOf(node) === '下一页文字').props.onClick()
+  assert.match(textOfTree(await renderDetail()), /合成末页/)
 
   const closeButton = buttonsOf(overlayTree).find(node => labelOf(node) === '关闭')
   assert.ok(closeButton, '全屏层必须有可点的关闭入口')
@@ -628,6 +678,133 @@ await check('浏览器侧并排：同一份行块只按 kind 分列，不把旧�
   assert.equal(client.originText('first-capture'), '首次采集基线')
   assert.equal(client.originText('weird-origin'), 'weird-origin')
 })
+
+await check('票 04：乱序重复条目只按各卡有效唯一 ID 配对；不确定的项显示增删', scenario(async dir => {
+  const row = (name, id, depth, content = '同一段正文') => ({ name, id, depth, content })
+  const left = [row('甲', 10, 1), row('乙', 'z', 3), row('甲', 2, 2), row('乙', 'a', 4),
+    row('坏', true, 5), row('坏', ' ', 6), row('坏', 9, 7), row('不同组', 9, 8, '唯一正文'),
+    row('异正文', 20, 1, '完全无关左侧'), row('异正文', 21, 2, '不相似的条目'), row('空正文', 50, 1, ''), row('空正文', 51, 1)]
+  const right = [row('乙', 'm', 3), row('甲', 30, 2), row('乙', 'b', 4), row('甲', 40, 1),
+    row('坏', 5, 5), row('坏', 6, 6), row('坏', 7, 7), row('不同组', 11, 8, '唯一正文'),
+    row('异正文', 40_000, 1, '雪山瀑布'), row('异正文', 40_001, 2, '沙漠夕阳'), row('空正文', 50, 2, ''), row('空正文', 51, 1)]
+  const card = entries => wrap({ name: '卡', character_book: { entries } })
+  const host = createFakeHost({ dir }).addCard(CARD, card(left)).addCard(OTHER, card(right))
+  const ctx = await startPlugin(host)
+  try {
+    for (const reordered of [false, true]) {
+      if (reordered) {
+        await host.diskField(CARD, '/data/character_book/entries', [...left].reverse())
+        await host.diskField(OTHER, '/data/character_book/entries', [...right].reverse())
+      }
+      const { changes } = await host.call('card-diff:compare-cards', { left: CARD, right: OTHER })
+      assert.deepEqual(changes.filter(row => row.path.endsWith('/id') && ['甲', '乙'].includes(row.entry?.titleFrom))
+        .map(row => [row.from.value, row.to.value]).sort(), [[10, 40], [2, 30], ['a', 'b'], ['z', 'm']])
+      assert.ok(!changes.some(row => row.path.endsWith('/depth') && ['甲', '乙'].includes(row.entry?.titleFrom)))
+      const empty = changes.filter(row => row.entry?.titleFrom === '空正文' || row.entry?.titleTo === '空正文')
+      assert.deepEqual(empty.map(row => [row.kind, row.path.endsWith('/depth'), row.from.value, row.to.value]),
+        [['changed', true, 1, 2]])
+      for (const [title, count] of [['坏', 3], ['异正文', 2]]) {
+        const rows = changes.filter(row => row.entry?.titleFrom === title || row.entry?.titleTo === title)
+        assert.deepEqual(rows.map(row => row.kind).sort(), [...Array(count).fill('added'), ...Array(count).fill('removed')])
+      }
+    }
+  } finally { ctx.disposeAll() }
+}))
+
+await check('两卡差异：同一行变化之间的 500 个字符不高亮', scenario(async dir => {
+  const middle = 'x'.repeat(500)
+  const host = createFakeHost({ dir }).addCard(CARD, wrap({ name: '卡', description: 'A' + middle + 'B' }))
+    .addCard(OTHER, wrap({ name: '卡', description: 'C' + middle + 'D' }))
+  const ctx = await startPlugin(host)
+  try {
+    const sides = { left: CARD, right: OTHER }
+    const { snapshot, changes } = await host.call('card-diff:compare-cards', sides)
+    const view = await host.call('card-diff:compare-cards-text', { ...sides, snapshot, index: changes[0].index })
+    for (const [row, ends] of [[view.rows[0], 'AB'], [view.rows[1], 'CD']]) {
+      assert.equal(row.parts.filter(part => part.mark).map(part => part.text).join(''), ends)
+      assert.equal(row.parts.filter(part => !part.mark).map(part => part.text).join(''), middle)
+    }
+  } finally { ctx.disposeAll() }
+}))
+
+await check('票 04：侧栏选两卡 → 真 RPC → 展开差异；不碰卡、历史或采集窗口', scenario(async dir => {
+  const fake = createReact()
+  const loaded = []
+  globalThis.window = { __ModuleLoader__: { load: entry => loaded.push(entry) } }
+  try { await import(pathToFileURL(path.join(root, 'lib/client.js')).href + '?ticket04=ui') } finally { delete globalThis.window }
+  const client = loaded[0].factory(() => fake.React).__test
+  const host = createFakeHost({ dir }).addCard(CARD, baseCard()).addCard(OTHER, wrap({ name: '卡', description: '另一张卡正文' }))
+  const ctx = await startPlugin(host, { notifyWindowMs: 60_000 })
+  try {
+    await host.call('card-diff:baseline', { card: CARD })
+    let overlay
+    const calls = []
+    const ui = {
+      callHost(name, args) { calls.push([name, args]); return host.call(name, args) },
+      openOverlay(options) { overlay = options.render({ close() {} }); return { close() {} } },
+    }
+    // 不设当前卡，避免侧栏自己的时间线读取先冲刷采集窗口。
+    const storage = globalThis.localStorage
+    globalThis.localStorage = { getItem: () => null, setItem() {} }
+    let panel
+    try { panel = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true })) }
+    finally { globalThis.localStorage = storage }
+    const longValue = '刚保存的工作版' + '旧'.repeat(350_000) + '不可丢弃的中段' + '旧'.repeat(350_000)
+    await host.setField(CARD, '/data/description', longValue)
+    const historyBefore = await logLines(dir)
+    const indexBefore = await readFile(host.indexPath(), 'utf8')
+    const before = [CARD, OTHER].map(card => [host.snapshot(card), host.revision(card)])
+    calls.length = 0
+    host.calls.length = 0
+    buttonsOf(panel).find(button => labelOf(button) === '两卡对比').props.onClick()
+    const render = () => fake.render(overlay, 'working-overlay')
+    const selects = tree => flatten(tree).filter(node => node?.type === 'select')
+    const compare = tree => buttonsOf(tree).find(button => labelOf(button) === '比较工作版')
+    let tree = await render()
+    assert.equal(compare(tree).props.disabled, true)
+    selects(tree)[0].props.onChange({ target: { value: CARD } })
+    tree = await render()
+    assert.equal(flatten(selects(tree)[1]).find(node => node?.props?.value === CARD).props.disabled, true)
+    selects(tree)[1].props.onChange({ target: { value: OTHER } })
+    tree = await render()
+    assert.equal(compare(tree).props.disabled, false)
+    assert.deepEqual(calls, [])
+    compare(tree).props.onClick()
+    tree = await render()
+    const row = flatten(tree).find(node => node?.type === 'details' && textOfTree(node).includes('/description'))
+    assert.ok(row)
+    row.props.onToggle({ currentTarget: { open: true } })
+    tree = await render()
+    assert.match(textOfTree(tree), /刚保存的工作版/)
+    assert.match(textOfTree(tree), /另一张卡正文/)
+    const expand = buttonsOf(tree).find(button => labelOf(button) === '展开全文')
+    assert.ok(expand)
+    expand.props.onClick()
+    tree = await render()
+    const more = tree => buttonsOf(tree).find(button => labelOf(button) === '继续读取')
+    assert.ok(more(tree), '超过 RPC 上限的全文必须分页')
+    for (let page = 0; page < 10 && more(tree); page++) {
+      more(tree).props.onClick()
+      tree = await render()
+    }
+    assert.ok(!more(tree))
+    const rendered = flatten(tree).filter(node => typeof node === 'string').join('')
+    assert.ok(rendered.includes(longValue), '分块读完后应逐字显示整个旧值')
+    buttonsOf(tree).find(button => labelOf(button) === '并排').props.onClick()
+    tree = await render()
+    assert.ok(flatten(tree).some(node => node?.props?.['data-diff-mode'] === 'split'))
+    assert.equal(calls[0][0], 'card-diff:compare-cards')
+    assert.ok(calls.slice(1).every(([name, args]) => name === 'card-diff:compare-cards-text' && args.snapshot === calls[1][1].snapshot))
+    assert.deepEqual(new Set(host.calls), new Set(['listCards', 'cardRevision', 'readCardRaw']))
+    assert.deepEqual([CARD, OTHER].map(card => [host.snapshot(card), host.revision(card)]), before)
+    assert.deepEqual(await logLines(dir), historyBefore)
+    assert.equal(await readFile(host.indexPath(), 'utf8'), indexBefore)
+    // 正控：之后真正读时间线仍能结算刚才那一笔，说明不是没进入窗口。
+    const timeline = await host.call('card-diff:timeline', { card: CARD })
+    assert.equal(timeline.entries.length, 1)
+    assert.notDeepEqual(await logLines(dir), historyBefore)
+  } finally { fake.unmount(); ctx.disposeAll() }
+}))
 
 console.log('\n票 03 历史版本浏览与全屏对比')
 for (const line of results) console.log(line)
