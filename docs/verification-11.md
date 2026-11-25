@@ -38,7 +38,7 @@ ZIP 内不含测试、脚本、缓存、状态文件与用户历史：`test/`、
 | 单条恢复 | `preview` → `restore`（带 `expectedRevision` + `expect`）成功并追加 `origin: restore` |
 | 整组恢复（2 条） | 一次提交 `count: 2 / ops: 2`，记录 `restore.action: 'group'` |
 | 同条目并发改动 | 回 `same-entry` + 新预览，卡上零写 |
-| 删除卡 | 标孤立、30 天倒计时、`lifecycle.kept` 列出 |
+| 删除卡（当时版本） | 标孤立、30 天倒计时、`lifecycle.kept` 列出；现版已取消自动清理，改为逐条手动处理 |
 | 重新导入同路径 | 撤销孤立，历史原样 |
 | 另存副本 | 弱匹配候选（`auto:false`）→ 用户确认后继承；副本链独立 |
 | 更新重装 | `replaced:true` + `.tavern-restart.json`；重启后历史仍在 |

@@ -50,7 +50,7 @@ const cardRow = (card, entries, name) => ({
   card, name: name || card, hasImage: false, baseline: { revision: 0, origin: 'first-capture', at: '2026-11-15T09:00:00.000Z', seq: 0 },
   entries, lastSeq: entries, damaged: false, needsAnchor: false,
   recent: Array.from({ length: Math.min(5, entries) }, (unused, index) => ({
-    seq: entries - index, at: '2026-11-15T10:00:0' + (entries - index) + '.000Z', changes: 1, notifications: 1,
+    seq: entries - index, at: new Date(Date.now() - index * 1000).toISOString(), changes: 1, notifications: 1,
     unstable: false, degraded: false, source: { kind: 'unknown', inference: false },
   })).reverse(),
 })

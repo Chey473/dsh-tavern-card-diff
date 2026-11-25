@@ -235,9 +235,9 @@ await check('压缩成功后：检查点收敛、坏行证据搬到边界锚上�
   ctx.disposeAll()
 }))
 
-// ------------------------------- 3（打开面板核对卡库：孤立 / 30 天 / 惰性清理）
+// ------------------------------- 3（打开面板核对卡库：孤立与重新出现）
 
-await check('面板打开核对卡库：删除卡标为孤立并给 30 天倒计时，未过期不清理', scenario(async dir => {
+await check('面板打开核对卡库：删除卡标为孤立且不设期限', scenario(async dir => {
   const host = createFakeHost({ dir })
   host.addCard(CARD, baseCard())
   const ctx = await startPlugin(host, { checkpointEvery: 999 })
@@ -249,9 +249,7 @@ await check('面板打开核对卡库：删除卡标为孤立并给 30 天倒计
   const row = overview.cards.find(item => item.card === CARD)
   assert.ok(row, '孤立历史仍要在面板里出现：' + JSON.stringify(overview.cards))
   assert.ok(row.orphan, '必须标成孤立：' + JSON.stringify(row))
-  const left = Date.parse(row.orphan.expiresAt) - Date.parse(row.orphan.since)
-  assert.equal(Math.round(left / 86400000), 30, '保留期是 30 天：' + left)
-  assert.ok(row.orphan.leftMs > 29 * 86400000, '面板要能算倒计时：' + JSON.stringify(row.orphan))
+  assert.deepEqual(Object.keys(row.orphan), ['since'])
   const orphan = overview.health.budget.orphans.find(item => item.card === CARD)
   assert.ok(orphan, '存储状态里也要有这份孤立：' + JSON.stringify(overview.health.budget))
   assert.ok(await shardBytes(dir) > 0, '没到期不许清理')
@@ -262,79 +260,7 @@ await check('面板打开核对卡库：删除卡标为孤立并给 30 天倒计
   ctx.disposeAll()
 }))
 
-await check('过期后惰性清理：面板打开即删掉，索引与卡列表都不再保留', scenario(async dir => {
-  let clock = Date.parse('2026-11-16T00:00:00.000Z')
-  const now = () => new Date(clock).toISOString()
-  let host = createFakeHost({ dir })
-  host.addCard(CARD, baseCard())
-  let ctx = await startPlugin(host, { checkpointEvery: 999, now })
-  await host.setField(CARD, '/data/description', '第1版')
-  await flush(host)
-  host.removeCard(CARD)
-  await host.call('card-diff:overview')
-  ctx.disposeAll()
-
-  clock += 29 * 86400000
-  host = createFakeHost({ dir })
-  host.addCard(CARD, baseCard())
-  host.removeCard(CARD)
-  ctx = await startPlugin(host, { checkpointEvery: 999, now })
-  const kept = await host.call('card-diff:overview')
-  assert.ok(kept.cards.some(item => item.card === CARD && item.orphan), '29 天还不能清：' + JSON.stringify(kept.cards))
-  assert.ok(await shardBytes(dir) > 0)
-
-  clock += 2 * 86400000
-  const gone = await host.call('card-diff:overview')
-  assert.equal(gone.cards.some(item => item.card === CARD), false, '过期后面板不再列这张卡：' + JSON.stringify(gone.cards))
-  assert.equal(await shardBytes(dir), 0, '过期后分片必须真的删掉了')
-  const index = JSON.parse(await readFile(host.indexPath(), 'utf8'))
-  assert.equal(Boolean(index.cards?.[CARD]), false, '索引里也不留这张卡：' + JSON.stringify(Object.keys(index.cards || {})))
-  ctx.disposeAll()
-}))
-
-await check('清理失败可见：标记与历史都留着，下次打开面板再试', scenario(async dir => {
-  let clock = Date.parse('2026-11-16T00:00:00.000Z')
-  let host = createFakeHost({ dir })
-  host.addCard(CARD, baseCard())
-  let ctx = await startPlugin(host, { checkpointEvery: 999, now: () => new Date(clock).toISOString() })
-  await host.setField(CARD, '/data/description', '第1版')
-  await flush(host)
-  host.removeCard(CARD)
-  await host.call('card-diff:overview')
-  ctx.disposeAll()
-  const folder = (await shardOf(dir)).folder
-
-  clock += 31 * 86400000
-  // 确定性注入：把进程 cwd 放进这张卡的分片目录，Windows 上删该目录必然 EPERM（本机已实测）。
-  // 这是「清理失败」的真实形态：文件系统不允许删，不是我们伪造一个错误。
-  const parent = process.cwd()
-  process.chdir(shardDirOf(dir, folder))
-  try {
-    host = createFakeHost({ dir })
-    ctx = await startPlugin(host, { checkpointEvery: 999, now: () => new Date(clock).toISOString() })
-    const failed = await host.call('card-diff:overview')
-    const row = failed.cards.find(item => item.card === CARD)
-    assert.ok(row?.orphan, '清理失败时孤立标记要留着：' + JSON.stringify(failed.cards))
-    assert.match(String(row.orphan.error || ''), /.+/, '失败原因要露出来：' + JSON.stringify(row.orphan))
-    const reported = failed.health.budget.orphans.find(item => item.card === CARD)
-    assert.match(String(reported?.error || ''), /.+/)
-    assert.equal(failed.health.lastFailure.stage, 'cleanup', '最近失败要指明清理阶段：' + JSON.stringify(failed.health.lastFailure))
-    ctx.disposeAll()
-  } finally {
-    process.chdir(parent)
-  }
-
-  // 修好后同一天再打开面板：这次真的清掉，不假装成「早就清完了」。
-  host = createFakeHost({ dir })
-  ctx = await startPlugin(host, { checkpointEvery: 999, now: () => new Date(clock).toISOString() })
-  const ok = await host.call('card-diff:overview')
-  assert.equal(ok.cards.some(item => item.card === CARD), false, '清理成功后不再列：' + JSON.stringify(ok.cards))
-  assert.equal((await readdir(path.join(dir, 'history'), { withFileTypes: true })).filter(item => item.isDirectory() && item.name === folder).length, 0,
-    '那张卡的分片目录必须真的删掉')
-  ctx.disposeAll()
-}))
-
-await check('卡重新出现：撤销孤立，历史原样接着用，倒计时清掉', scenario(async dir => {
+await check('卡重新出现：撤销孤立，历史原样接着用，孤立标记清掉', scenario(async dir => {
   let clock = Date.parse('2026-11-16T00:00:00.000Z')
   let host = createFakeHost({ dir })
   host.addCard(CARD, wrap({ name: '卡', description: 'D0', first_mes: '开场', extensions: { tag: 'T0' } }))
@@ -537,10 +463,10 @@ function makeUi(options) {
 const orphanRow = () => ({
   card: CARD, name: '已删的卡', hasImage: false, baseline: null, entries: 3, lastSeq: 3,
   damaged: false, needsAnchor: false, recent: [], keep: 200, bytes: 4096,
-  orphan: { since: '2026-11-10T00:00:00.000Z', expiresAt: '2026-12-10T00:00:00.000Z', leftMs: 12 * 86400000, error: '' },
+  orphan: { since: '2026-11-10T00:00:00.000Z' },
 })
 
-await check('侧栏：孤立卡显示倒计时，弱匹配候选要用户点确认才调用继承', async () => {
+await check('侧栏：孤立卡不显示倒计时，弱匹配候选要用户点确认才调用继承', async () => {
   const fake = createReact()
   const entry = await loadClient('lifecycle')
   const client = entry.factory(() => fake.React).__test
@@ -563,7 +489,7 @@ await check('侧栏：孤立卡显示倒计时，弱匹配候选要用户点确�
   const tree = await fake.render(fake.React.createElement(client.Panel, { ui: host.ui, visible: true, gameId: 's1' }), 'panel08')
   const text = textOfTree(tree)
   assert.match(text, /孤立/, '孤立历史要有明确标注：' + text.slice(0, 400))
-  assert.match(text, /12 天|剩 12 天|倒计时/, '要显示剩余天数：' + text.slice(0, 400))
+  assert.doesNotMatch(text, /剩 12 天|倒计时/, '不再显示剩余天数：' + text.slice(0, 400))
   assert.equal(host.calls.some(([name]) => name === 'card-diff:inherit'), false, '候选阶段不许自己调用继承')
 
   const confirm = buttonsOf(tree).find(node => /继承|确认来源/.test(labelOf(node)))

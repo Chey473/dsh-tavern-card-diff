@@ -757,6 +757,8 @@ await check('票 04：侧栏选两卡 → 真 RPC → 展开差异；不碰卡�
     calls.length = 0
     host.calls.length = 0
     buttonsOf(panel).find(button => labelOf(button) === '两卡对比').props.onClick()
+    // 停止侧栏轮询，只测已打开的对比层发出的请求。
+    fake.unmount()
     const render = () => fake.render(overlay, 'working-overlay')
     const selects = tree => flatten(tree).filter(node => node?.type === 'select')
     const compare = tree => buttonsOf(tree).find(button => labelOf(button) === '比较工作版')

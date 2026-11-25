@@ -98,15 +98,12 @@ await check('跨重启：卡删过又重现，这一次卡库读取失败 → �
   ctx = await startPlugin(host, { checkpointEvery: 999, now })
   const broken = await host.call('card-diff:overview')
 
-  assert.deepEqual(broken.lifecycle?.removed || [], [], '读取失败时不许删任何历史：' + JSON.stringify(broken.lifecycle))
-  assert.equal(broken.lifecycle?.skipped, 'library-unknown', '清理要被共享入口自己拒绝并说明原因：' + JSON.stringify(broken.lifecycle))
-  assert.ok((broken.lifecycle?.kept || []).includes(CARD), '过期孤立要被留在原地：' + JSON.stringify(broken.lifecycle))
   assert.match(String(broken.lastError || ''), /卡库/, '读取失败本身要可见：' + JSON.stringify(broken.lastError))
   assert.equal(await readFile(file, 'utf8'), shardBefore, '分片证据必须原样保留')
   assert.equal(await readFile(host.indexPath(), 'utf8'), indexBefore, '索引证据必须原样保留')
   assert.ok((await foldersNow(dir)).includes(folder), '分片目录不许被删：' + JSON.stringify(await foldersNow(dir)))
   const row = broken.cards.find(item => item.card === CARD)
-  assert.ok(row?.orphan, '孤立标记与倒计时照旧显示：' + JSON.stringify(broken.cards))
+  assert.ok(row?.orphan, '孤立标记照旧显示：' + JSON.stringify(broken.cards))
   ctx.disposeAll()
 }))
 
@@ -150,9 +147,9 @@ await check('随后成功读库且卡已重现：撤销孤立、旧历史照旧�
   ctx.disposeAll()
 }))
 
-// ---------------- 3（守卫不许放宽容忍：确已删除且过期的，仍要惰性清理）
+// ---------------- 3（超过旧保留期仍保留）
 
-await check('确已删除且过期：卡库读成功、卡不在库 → 仍照常惰性清理', scenario(async dir => {
+await check('卡不在库超过旧保留期 → 索引、分片及历史仍保留', scenario(async dir => {
   let clock = Date.parse('2026-11-16T00:00:00.000Z')
   const now = () => new Date(clock).toISOString()
   let host = createFakeHost({ dir })
@@ -168,9 +165,9 @@ await check('确已删除且过期：卡库读成功、卡不在库 → 仍照�
   host = createFakeHost({ dir })
   ctx = await startPlugin(host, { checkpointEvery: 999, now })
   const gone = await host.call('card-diff:overview')
-  assert.equal(gone.cards.some(item => item.card === CARD), false, '确已删除且过期就不再列：' + JSON.stringify(gone.cards))
-  assert.deepEqual(gone.lifecycle.removed, [CARD], '该删的还是要删：' + JSON.stringify(gone.lifecycle))
-  assert.deepEqual(await foldersNow(dir), [], '分片目录必须真的删掉')
+  assert.ok(gone.cards.find(item => item.card === CARD)?.orphan)
+  assert.equal((await host.call('card-diff:timeline', { card: CARD })).total, 1)
+  assert.equal((await foldersNow(dir)).length, 1)
   ctx.disposeAll()
 }))
 
@@ -200,8 +197,6 @@ await check('listCards 回 null/undefined/对象/字符串：按读取失败处�
     // 首屏不许抛错：读到不是数组，就是没读到卡库。
     const panel = await host.call('card-diff:overview')
     assert.equal(panel.cards.some(item => item.orphan), false, label + '：形状不对不是「卡全被删了」，一条都不许标孤立：' + JSON.stringify(panel.cards))
-    assert.equal(panel.lifecycle?.skipped, 'library-unknown', label + '：清理要被共享入口自己拒绝并说明原因：' + JSON.stringify(panel.lifecycle))
-    assert.deepEqual(panel.lifecycle?.removed || [], [], label + '：一件都不许删：' + JSON.stringify(panel.lifecycle))
     assert.match(String(panel.lastError || ''), /卡库/, label + '：读取失败本身要可见：' + JSON.stringify(panel.lastError))
     assert.equal(await readFile(file, 'utf8'), shardBefore, label + '：分片不许改')
     assert.equal(await readFile(host.indexPath(), 'utf8'), indexBefore, label + '：索引不许改（标孤立会落盘）')
@@ -244,7 +239,6 @@ await check('形状恢复真数组：卡在库 → 撤销孤立照旧；卡确�
   const gone = await host.call('card-diff:overview')
   const orphan = gone.cards.find(item => item.card === CARD)
   assert.ok(orphan?.orphan, '真空数组仍要照常标孤立：' + JSON.stringify(gone.cards))
-  assert.equal(gone.lifecycle?.skipped ?? null, null, '真数组不许报「卡库未知」：' + JSON.stringify(gone.lifecycle))
   ctx.disposeAll()
 }))
 
