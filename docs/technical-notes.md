@@ -21,7 +21,7 @@
 - 历史正文按卡分片追加 JSONL，轻量索引走插件自有数据；重启后从最近检查点重放。坏行整条跳过并计入坏行数（状态不被推进一半），采集或写盘失败进面板首屏错误。
 - 检查点：初始基线与**每 20 条**记录各存一份完整正文，**大规模变更额外再存一份**；任意留存版本都从「不晚于它的最近检查点」回放得出，裁剪后仍保留重建最早留存版本所需的那个锚。
 - 大规模变更比例 = 对齐后变化叶值位置数 / 前后位置并集数，阈值 **60%**，空并集记 0。它只决定是否多存一份检查点，**不隐藏差异、不改来源标注**——界面只说「大规模变更」，不写成「从原版恢复」。
-- 侧栏给出**版本时间线**（基线 + 每条留存记录，标出时间、来源、条数与**大规模变更**），任一版本可设为并排的旧侧或新侧；「放大查看」经宿主公开的 `openOverlay` 打开全屏层，单条记录放大时默认展开全部改动，支持行内和并排切换。另有独立的两卡只读对比：只比较当前已保存的工作版，不读草稿、不结算、不写卡或历史，也不比较跨卡历史版本。
+- 侧栏给出**版本时间线**（基线 + 每条留存记录，标出时间、来源、条数与**大规模变更**），任一版本可设为并排的旧侧或新侧；「放大查看」经宿主公开的 `openOverlay` 打开全屏层，单条记录放大时默认展开全部改动，支持行内和并排切换。另有独立的两卡只读对比（`lib/working-compare.mjs`）：只比较当前已保存的工作版，不读草稿、不结算、不写卡或历史，也不比较跨卡历史版本；将内置世界书、正则与脚本统一按单条目聚合，提供快速模式（默认）/智能模式（采用 1-gram/2-gram 严格下界预筛 + 带状阈值字符 DP + 长文分句词块加权编辑距离，三分类各自独立预算）、对快速模式剩余未配对条目智能补配、差异量百分比参考、同分类全量候选手动改绑/拆开/重置，以及基于酒馆公开主题令牌的默认展开分类卡片与独立条目全部展开/折叠控制。
 - **结构改动行也显示旧值与新值**（票 12）：`/alternate_greetings` 这类整段数组改动，除了语义条目清单，同样给字段路径与**上下堆叠**的旧值/新值（删在上、增在下、红绿区分），窄栏里也读得下去；单侧超过 64 KB 时照旧先折成长度标记，点「读取完整值」经 `card-diff:value` 按 64 KB 分块读回，**不把大值一次搬进 RPC**。结构条目仍然只提供单条恢复，不给整段覆盖入口。
 - **合并次数写在记录头上**（票 12）：一条记录合并了多次写入时写「本条含 N 次写入」（N=1 不写这句），数字按合并窗口内观察到的通知计，不代表独立写入次数。
 - **大规模变更不冒充原版恢复**（票 12）：比例达到 60% 的版本在时间线与全屏层都标「大规模变更 N%」，并在全屏层明说「按对齐后变化的叶值比例判定，不据此标『从原版恢复』」——没有来源证据时来源仍是「来源未知」或「工作台第 N 轮（推断）」。
@@ -82,7 +82,7 @@ Tavern 的 `callHost` 有硬限额：参数 ≤ 256 KB、返回值 ≤ 4 MB（`p
 - 单侧值超过 64 KB 时不内联，只回 `{ present, omitted: 字符数 }`；正文经 `card-diff:value` 按 64 KB 分块读回。
 - 一条记录自身超页预算时整条二次折叠（只留路径与长度标记），所以任何记录都不会被隐藏，值也始终读得到。
 - `card-diff:overview` 只回计数与摘要，不内联正文。
-- `card-diff:text` 给单字段的行块视图：未展开是窗口，`expand` 给全文；单行超 64 KB 时首尾各半并如实标注省略量，中段全文仍走 `card-diff:value`。超 1 MiB 时 `next` 是下一页偏移。两卡的 `card-diff:compare-cards-text` 在 `expand` 下把超长行分块完整返回，续页沿用同一个对比快照和展示模式。
+- `card-diff:text` 给单字段的行块视图：未展开是窗口，`expand` 给全文；单行超 64 KB 时首尾各半并如实标注省略量，中段全文仍走 `card-diff:value`。超 1 MiB 时 `next` 是下一页偏移。两卡的 `card-diff:compare-cards` 支持 `mode`（`fast` / `smart`）、`fillRemaining` 与 `overrides`（客户端归并并在两端强制 ≤ 200 KB，远低于 256 KB 入参限额），首屏返回同分类全量轻量 `catalog`（含当前配对依据与 `diffRatio`）、`pairingMeta` 及有界预算内的 `candidateHints`；`card-diff:compare-cards-text` 支持 `fieldPath` 与 `overrides`，在 `expand` 下把超长行分块完整返回，续页沿用同一个对比快照、模式与手动改绑状态。
 - `card-diff:changes` 是降级记录的逐条读取入口（`path` 为子树前缀，`total` 是真实条数，`next` 是下一页偏移）。
 - `card-diff:items` 是结构条目的分页入口（超出内联上限的条目按需重算）。
 - `card-diff:compare` 是同卡两版对比的分页入口（`from` / `to` 为版本号，形状与 `card-diff:changes` 一致，附 `ratio` / `large` / `complete` 与分组）。
@@ -165,14 +165,17 @@ node test/ticket-08-repair.test.mjs # 票 08 修复回归：卡库读不到（�
 node test/review-repair.test.mjs    # 评审修复回归：成组追加的终态正文、重启按内容比对、lastError 按来源清、value 读前冲刷、活进程与重启缺口一致、首次基线起点文案
 node test/ticket-12.test.mjs        # 票 12 收尾显示：结构行旧新值上下堆叠与按需分块读、本条含 N 次写入、大规模变更标签不冒充原版恢复
 node test/ticket-08.test.mjs        # 票 08：磁盘字节预算与裁剪重放、压缩失败不丢旧史、坏行证据搬家、孤立超过 30 天仍保留、重现撤销、弱匹配候选与确认继承（源删副本不断链）
-node scripts/pack.mjs          # 生成可上传的 ZIP（含 lib/restore.mjs、lib/markdown.mjs）
+node --test test/working-compare.test.mjs          # 两卡对比：三类单条目聚合、快速/智能多阶段配对、剩余条目智能补配与超预算提示
+node --test test/working-compare-rebind.test.mjs   # 两卡对比：同分类全量候选目录、手动改绑/抢占/拆开/重置、候选差异参考与 overrides 200 KB 保护
+node --test test/working-compare-ui-theme.test.mjs # 两卡对比：分类默认展开、独立全部展开/折叠、酒馆公开主题令牌与窄栏/焦点校验
+node scripts/pack.mjs          # 生成可上传的 ZIP（含 lib/restore.mjs、lib/markdown.mjs、lib/working-compare.mjs）
 ```
 
 测试接缝只有一个：真实 `apply` + 假 `ctx.tavern` + 注册的 `handle` 处理器。
 
 ## 安装、更新、回滚与数据（票 11）
 
-1. `node scripts/pack.mjs` 生成 `dsh-tavern-card-diff.zip`（只含运行文件：`package.json`、`cordis.patch.yml`、`README.md`、`lib/*`，12 条目约 350 KB）。
+1. `node scripts/pack.mjs` 生成 `dsh-tavern-card-diff.zip`（只含运行文件：`package.json`、`cordis.patch.yml`、`README.md`、`lib/*`，含 `lib/working-compare.mjs` 共 13 条目）。
 2. `node scripts/verify-zip.mjs` 用**宿主真实安装器代码**（`readZipEntries` / `readPluginFiles` / `scanUserPlugins`）校验清单、宿主入口与浏览器半边；只读、不安装，失败以非零退出码结束。
 3. 在 Tavern 插件面板手动上传 ZIP。Tavern 会把插件放进 `<data>/plugins/<name>/`，写守卫入口 `.tavern-entry.mjs`（加载失败只记日志，不阻断 DSH），并在 profile 的 `cordis.patch.yml` 追加一条 `tavern-user-plugin-<slug>` 的 `insert`。
 4. **更新**同样手动上传同一个 ZIP：安装器替换文件并写 `.tavern-restart.json`，插件状态变 `restart` —— **必须重启 DSH** 才换成新模块，重启后标记自动清除。

@@ -679,7 +679,7 @@ await check('浏览器侧并排：同一份行块只按 kind 分列，不把旧�
   assert.equal(client.originText('weird-origin'), 'weird-origin')
 })
 
-await check('票 04：乱序重复条目只按各卡有效唯一 ID 配对；不确定的项显示增删', scenario(async dir => {
+await check('票 04：乱序重复条目在智能模式下只按各卡有效唯一 ID 配对；不确定的项显示增删（单条目聚合）', scenario(async dir => {
   const row = (name, id, depth, content = '同一段正文') => ({ name, id, depth, content })
   const left = [row('甲', 10, 1), row('乙', 'z', 3), row('甲', 2, 2), row('乙', 'a', 4),
     row('坏', true, 5), row('坏', ' ', 6), row('坏', 9, 7), row('不同组', 9, 8, '唯一正文'),
@@ -696,16 +696,31 @@ await check('票 04：乱序重复条目只按各卡有效唯一 ID 配对；不
         await host.diskField(CARD, '/data/character_book/entries', [...left].reverse())
         await host.diskField(OTHER, '/data/character_book/entries', [...right].reverse())
       }
-      const { changes } = await host.call('card-diff:compare-cards', { left: CARD, right: OTHER })
-      assert.deepEqual(changes.filter(row => row.path.endsWith('/id') && ['甲', '乙'].includes(row.entry?.titleFrom))
-        .map(row => [row.from.value, row.to.value]).sort(), [[10, 40], [2, 30], ['a', 'b'], ['z', 'm']])
-      assert.ok(!changes.some(row => row.path.endsWith('/depth') && ['甲', '乙'].includes(row.entry?.titleFrom)))
-      const empty = changes.filter(row => row.entry?.titleFrom === '空正文' || row.entry?.titleTo === '空正文')
-      assert.deepEqual(empty.map(row => [row.kind, row.path.endsWith('/depth'), row.from.value, row.to.value]),
-        [['changed', true, 1, 2]])
+      const fast = await host.call('card-diff:compare-cards', { left: CARD, right: OTHER })
+      assert.equal(fast.mode, 'fast')
+      assert.ok(fast.changes.every(item => item.aggregated))
+      assert.equal(fast.changes.filter(item => item.entry?.titleFrom === '异正文' && item.kind === 'changed').length, 2,
+        '快速模式不比正文，同名条目按顺序配对')
+
+      const { changes, mode } = await host.call('card-diff:compare-cards', { left: CARD, right: OTHER, mode: 'smart' })
+      assert.equal(mode, 'smart')
+      const jiaYi = changes.filter(item => item.aggregated && ['甲', '乙'].includes(item.entry?.titleFrom))
+      assert.equal(jiaYi.length, 4)
+      assert.deepEqual(
+        jiaYi.flatMap(item => item.fields).filter(f => f.relPath === '/id')
+          .map(f => [f.from.value, f.to.value]).sort(),
+        [[10, 40], [2, 30], ['a', 'b'], ['z', 'm']],
+      )
+      assert.ok(!jiaYi.flatMap(item => item.fields).some(f => f.relPath === '/depth'))
+      const empty = changes.filter(item => item.entry?.titleFrom === '空正文' || item.entry?.titleTo === '空正文')
+      assert.equal(empty.length, 1)
+      assert.deepEqual(
+        empty[0].fields.map(f => [f.kind, f.relPath === '/depth', f.from.value, f.to.value]),
+        [['changed', true, 1, 2]],
+      )
       for (const [title, count] of [['坏', 3], ['异正文', 2]]) {
-        const rows = changes.filter(row => row.entry?.titleFrom === title || row.entry?.titleTo === title)
-        assert.deepEqual(rows.map(row => row.kind).sort(), [...Array(count).fill('added'), ...Array(count).fill('removed')])
+        const rows = changes.filter(item => item.entry?.titleFrom === title || item.entry?.titleTo === title)
+        assert.deepEqual(rows.map(item => item.kind).sort(), [...Array(count).fill('added'), ...Array(count).fill('removed')])
       }
     }
   } finally { ctx.disposeAll() }
