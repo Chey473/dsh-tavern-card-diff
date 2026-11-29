@@ -139,7 +139,7 @@ await check('侧栏：集合开场白改动按条目变更卡片展示（取消�
   let text = textOfTree(tree)
   assert.match(text, /开场白 #2 · 新开场首行摘要/, '开场白按条目变更卡片显示序号与首行摘要：' + text.slice(0, 300))
   assert.doesNotMatch(text, /\["旧开场"\]/, '不再把整段数组 JSON 字符串挂在侧栏')
-  assert.ok(buttonsOf(tree).some(node => /恢复这条旧值/.test(labelOf(node))), '单条恢复入口照旧在')
+  assert.ok(buttonsOf(tree).some(node => /恢复旧值/.test(labelOf(node))), '单条恢复入口照旧在')
 
   // 默认收起详情：点开卡片后按单条目分块读取超长正文
   const summaryNode = flatten(tree).find(n => n?.type === 'summary' && /开场白 #2/.test(textOfTree(n)))

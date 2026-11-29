@@ -168,6 +168,14 @@ node test/ticket-08.test.mjs        # 票 08：磁盘字节预算与裁剪重放
 node --test test/working-compare.test.mjs          # 两卡对比：三类单条目聚合、快速/智能多阶段配对、剩余条目智能补配与超预算提示
 node --test test/working-compare-rebind.test.mjs   # 两卡对比：同分类全量候选目录、手动改绑/抢占/拆开/重置、候选差异参考与 overrides 200 KB 保护
 node --test test/working-compare-ui-theme.test.mjs # 两卡对比：分类默认展开、独立全部展开/折叠、酒馆公开主题令牌与窄栏/焦点校验
+node --test test/entry-cards-11.test.mjs           # 票 11：单卡历史、同卡对比与两卡对比条目变更卡片化与去裸 JSON 展示、可读 Markdown
+node --test test/restore-boundary-12.test.mjs      # 票 12：内置世界书只读边界、非世界书集合条目卡片单条/整组原子恢复闭环
+node --test test/working-compare-greetings-13.test.mjs # 票 13：备选开场白纳入两卡对比默认模糊配对与手动改绑/拆开/重置
+node --test test/review-repair-11-13.test.mjs      # 票 11–13 审查回归：打包清单、TavernHelper_scripts 恢复与分组、容器增删与折叠省略
+node --test test/unified-diff-reader-14.test.mjs   # 票 14：连续块相似行保序配对、三视图统一默认行内/可切并排、有限高度滚框与四角 SVG 展开按钮
+node --test test/collapsible-cards-compact-settings-15.test.mjs # 票 15：全分类统一可折叠卡片、条目标题修改项中文摘要、同范围紧凑设置区
+node --test test/visual-polish-lightweight-restore-16.test.mjs  # 票 16：折叠分类头醒目描边与计数胶囊、时间线记录独立卡片分隔、轻量按需恢复交互
+node --test test/review-repair-14-16.test.mjs      # 票 14–16 双轴审查修复回归：长文本展开自动 DiffMode、标签 camel/snake 归一回退、嵌套对象逐键拆解、多行 1x1 相似度校验、辅助路径弱化与全屏 Esc 退出
 node scripts/pack.mjs          # 生成可上传的 ZIP（含 lib/restore.mjs、lib/markdown.mjs、lib/working-compare.mjs）
 ```
 

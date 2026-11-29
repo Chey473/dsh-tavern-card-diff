@@ -460,15 +460,12 @@ test('切片4（UI 组件）：全量候选改绑、抢占、无差异显示、�
     const preemptedRow = findRow(tree, '删除 · 相同隐藏')
     assert.ok(preemptedRow, '被抢占的原左搭档「相同隐藏」应退回单侧删除行')
 
-    // 4. 改绑后展开子字段长文，验证 overrides 随 compare-cards-text 传递且全文一致
+    // 4. 改绑后展开聚合卡片：工单 #15 起消除二级子字段 <details>，展开卡片即直接加载长正文 DiffMode 并随 compare-cards-text 传递 overrides
     const reboundPairRow = findRow(tree, '左改名长文 → 相同隐藏')
     reboundPairRow.props.onToggle({ currentTarget: { open: true } })
     tree = await render()
     const openedRebound = findRow(tree, '左改名长文 → 相同隐藏')
-    const contentSub = flatten(openedRebound).find(n => n?.type === 'details' && textOfTree(n.children?.[0]).includes('/content'))
-    assert.ok(contentSub)
-    contentSub.props.onToggle({ currentTarget: { open: true } })
-    tree = await render()
+    assert.equal(flatten(openedRebound).filter(n => n?.type === 'details' && n !== openedRebound).length, 0)
     const textCall = calls.findLast(([name]) => name === 'card-diff:compare-cards-text')
     assert.ok(Array.isArray(textCall[1].overrides) && textCall[1].overrides.length === 1)
     btn(tree, '展开全文').props.onClick()

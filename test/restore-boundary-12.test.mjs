@@ -141,7 +141,7 @@ test('切片 1：侧栏时间线与同卡全屏对比移除内置世界书全部
 
         const sideText = textOfTree(panelTree)
         assert.match(sideText, /宿主接口暂未开放世界书写回（可展开查看或复制内容）/, '侧栏内置世界书须展示无歧义只读提示')
-        assert.ok(!buttonsOf(panelTree).some(b => /恢复这条旧值|确认恢复/.test(labelOf(b))), '侧栏世界书下不得有任何恢复按钮')
+        assert.ok(!buttonsOf(panelTree).some(b => /恢复旧值|恢复这条旧值|确认恢复/.test(labelOf(b))), '侧栏世界书下不得有任何恢复按钮')
         assert.ok(!/恢复预览|加入整组恢复/.test(sideText), '侧栏世界书下不得有恢复预览或加入整组恢复文案')
         assert.equal(checkboxesOf(panelTree).length, 0, '侧栏世界书下不得有任何整组恢复复选框')
 
@@ -159,7 +159,7 @@ test('切片 1：侧栏时间线与同卡全屏对比移除内置世界书全部
         const ovTree = await renderOverlay()
         const ovText = textOfTree(ovTree)
         assert.match(ovText, /宿主接口暂未开放世界书写回（可展开查看或复制内容）/, '同卡全屏对比世界书须展示无歧义只读提示')
-        assert.ok(!buttonsOf(ovTree).some(b => /恢复这条旧值|确认恢复|预览整组恢复/.test(labelOf(b))), '全屏对比世界书下不得有恢复按钮')
+        assert.ok(!buttonsOf(ovTree).some(b => /恢复旧值|恢复这条旧值|确认恢复|预览整组恢复/.test(labelOf(b))), '全屏对比世界书下不得有恢复按钮')
         assert.equal(checkboxesOf(ovTree).length, 0, '全屏对比世界书下不得有任何整组恢复复选框')
       } finally {
         fake.unmount()
@@ -242,11 +242,11 @@ test('切片 2：正则、脚本与备选开场白的新增、删除及移位修
         buttonsOf(panelTree).find(b => /开场白/.test(labelOf(b)) && b.props['aria-expanded'] !== undefined).props.onClick()
         panelTree = await renderPanel()
 
-        // 找到开场白下修改卡片上的「恢复这条旧值」按钮（新增卡片和修改卡片都应有恢复按钮）
-        const restoreBtns = buttonsOf(panelTree).filter(b => labelOf(b) === '恢复这条旧值')
+        // 找到开场白下修改卡片上的「恢复旧值」按钮（新增卡片和修改卡片都应有恢复按钮）
+        const restoreBtns = buttonsOf(panelTree).filter(b => labelOf(b) === '恢复旧值')
         assert.equal(restoreBtns.length, 2, '移位修改的开场白与新增的开场白均应提供单条恢复按钮（纯移动不提供）')
 
-        // 点击第一张可恢复卡片（移位修改的开场白 #1 -> #2）的「恢复这条旧值」
+        // 点击第一张可恢复卡片（移位修改的开场白 #1 -> #2）的「恢复旧值」
         restoreBtns[0].props.onClick()
         panelTree = await renderPanel()
         assert.match(textOfTree(panelTree), /抱着厚厚的魔导书/, '预览目标值应为修改前的原开场白文本')
@@ -280,7 +280,7 @@ test('切片 2：正则、脚本与备选开场白的新增、删除及移位修
         ovTree = await renderOverlay()
 
         // 在全屏对比中对新增开场白（开场三，排在开场白第 2 个恢复按钮）执行单条恢复（删除新增项）
-        const ovSingleBtns = buttonsOf(ovTree).filter(b => labelOf(b) === '恢复这条旧值')
+        const ovSingleBtns = buttonsOf(ovTree).filter(b => labelOf(b) === '恢复旧值')
         assert.ok(ovSingleBtns.length >= 6, '全屏对比中修改/新增/删除的正则、脚本、开场白卡片均须提供单条恢复按钮')
         ovSingleBtns[1].props.onClick()
         ovTree = await renderOverlay()
@@ -397,9 +397,9 @@ test('切片 3：多属性修改的正则与脚本卡片支持子字段（含数
 
         // 单独恢复 rx-1 内部的数组子属性 placement（验证数组属性还原为原始 [1, 2] 且按 id=rx-1 重定位到当前下标 1）
         const rxCardDetails = flatten(panelTree).find(n => n?.type === 'details' && /新状态栏/.test(textOfTree(n)))
-        const placementBlock = flatten(rxCardDetails).findLast(n => n?.type === 'div' && /作用范围/.test(textOfTree(n)) && buttonsOf(n).some(b => labelOf(b) === '恢复这条旧值'))
+        const placementBlock = flatten(rxCardDetails).findLast(n => n?.type === 'div' && /作用范围/.test(textOfTree(n)) && buttonsOf(n).some(b => labelOf(b) === '恢复旧值'))
         assert.ok(placementBlock, '数组子字段 placement 须支持单条恢复')
-        buttonsOf(placementBlock).find(b => labelOf(b) === '恢复这条旧值').props.onClick()
+        buttonsOf(placementBlock).find(b => labelOf(b) === '恢复旧值').props.onClick()
         panelTree = await renderPanel()
         // 注入一次异条目并发修改（修改 /description），验证首次冲突自动安全重试一次成功
         let hooked = false

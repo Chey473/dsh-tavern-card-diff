@@ -766,16 +766,13 @@ test('切片5（UI）：模式切换、聚合条目子字段展开/长文续读�
     assert.match(textOfTree(tree), /同名·ID一致/)
     assert.match(textOfTree(tree), /未配对/)
 
-    // 展开聚合条目并按 fieldPath 展开长文子字段
+    // 展开聚合条目：工单 #15 起消除二级子字段 <details>，紧凑设置直接单行展示且长正文直接加载 DiffMode
     const aggRow = flatten(tree).find(n => n?.type === 'details' && textOfTree(n).includes('同ID条'))
     assert.ok(aggRow)
     aggRow.props.onToggle({ currentTarget: { open: true } })
     tree = await render()
     const openedAggRow = flatten(tree).find(n => n?.type === 'details' && textOfTree(n).includes('同ID条'))
-    const contentSub = flatten(openedAggRow).find(n => n?.type === 'details' && textOfTree(n.children?.[0]).includes('/content'))
-    assert.ok(contentSub)
-    contentSub.props.onToggle({ currentTarget: { open: true } })
-    tree = await render()
+    assert.equal(flatten(openedAggRow).filter(n => n?.type === 'details' && n !== openedAggRow).length, 0)
     assert.equal(calls.at(-1)[0], 'card-diff:compare-cards-text')
     assert.equal(calls.at(-1)[1].fieldPath, '/character_book/entries/0/content')
     assert.ok(btn(tree, '展开全文'))

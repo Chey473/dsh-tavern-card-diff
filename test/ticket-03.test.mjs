@@ -554,12 +554,19 @@ await check('侧栏：版本时间线列出留存版本，可指定旧/新并用
   // 真宿主在 render 里给 close：调用它就会关掉这一层（面板退出时也用同一个 handle）。
   const hostClose = () => { closed += 1; opened.onClose?.() }
   let overlayTree = await fake.render(opened.render({ close: hostClose }), 'overlay')
+  // 工单 #15 起手选两版对比（focusEntry=false）默认收起全部分类卡片，点击卡片标题或全部展开后阅读详情
+  const descCardSummary = flatten(overlayTree).find(node => node?.type === 'summary' && /角色描述/.test(textOfTree(node)))
+  if (descCardSummary) {
+    await descCardSummary.props.onClick({ preventDefault() {} })
+    overlayTree = await fake.render(opened.render({ close: hostClose }), 'overlay')
+  }
   let overlayText = textOfTree(overlayTree)
   assert.match(overlayText, /旧值/, '并排左侧必须是旧值：' + overlayText.slice(0, 200))
   assert.match(overlayText, /新值/, '并排右侧必须是新值')
   // 单条改动点开才读可读差异：与侧栏一致，不在打开全屏层时对每条改动都发一次 RPC。
-  const readDiff = buttonsOf(overlayTree).find(node => /并排读取差异/.test(labelOf(node)))
-  assert.ok(readDiff, '每条改动都要有并排读取入口：' + JSON.stringify(buttonsOf(overlayTree).map(labelOf)))
+  // 工单 #14 起全分类统一复用行内/并排 DiffMode，取消「并排读取差异」旧文案，统一使用「读取全文差异」。
+  const readDiff = buttonsOf(overlayTree).find(node => /读取全文差异/.test(labelOf(node)))
+  assert.ok(readDiff, '每条改动都要有差异读取入口：' + JSON.stringify(buttonsOf(overlayTree).map(labelOf)))
   await readDiff.props.onClick({})
   overlayTree = await fake.render(opened.render({ close: hostClose }), 'overlay')
   overlayText = textOfTree(overlayTree)
@@ -580,9 +587,12 @@ await check('侧栏：版本时间线列出留存版本，可指定旧/新并用
   const manualPanel = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 'session-1' }), 'panel')
   const manualButton = buttonsOf(manualPanel).find(node => /放大查看（全屏并排）/.test(labelOf(node)))
   manualButton.props.onClick()
-  const manual = await fake.render(overlays.at(-1).render({ close: hostClose }), 'manual-compare')
+  let manual = await fake.render(overlays.at(-1).render({ close: hostClose }), 'manual-compare')
   assert.match(textOfTree(manual), /同卡两版并排对比/)
   assert.equal(flatten(manual).find(node => node?.props?.['data-view'] === 'compare').props.style.background, 'var(--dsw-specific-sidebar-fill)', '弹层沿用 Tavern 底色')
+  assert.equal(buttonsOf(manual).find(node => /内置世界书/.test(labelOf(node)) && node.props['aria-expanded'] !== undefined)?.props['aria-expanded'], true, '手选 #0 → #3：内置世界书分组默认展开')
+  await buttonsOf(manual).find(node => labelOf(node).trim() === '全部展开').props.onClick()
+  manual = await fake.render(overlays.at(-1).render({ close: hostClose }), 'manual-compare')
   assert.equal(flatten(manual).filter(node => node?.props?.['data-diff-mode'] === 'inline').length, 2, '手选 #0 → #3：世界书正文无需先展开组')
 
   const enlarge = buttonsOf(afterFrom).find(node => labelOf(node) === '放大查看')

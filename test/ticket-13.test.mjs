@@ -164,7 +164,7 @@ await check('真 handle + 真 client：同前缀长身份的单条恢复按完�
     let tree = await openGreetings(fake, render, await render())
 
     // 两条 added 条目的身份文字相同，只能靠顺序区分；第一条是 longA。
-    const restores = buttonsOf(tree).filter(node => /恢复这条旧值/.test(labelOf(node)))
+    const restores = buttonsOf(tree).filter(node => /恢复旧值/.test(labelOf(node)))
     assert.equal(restores.length, 2, '两条新增条目各有单条恢复入口：' + JSON.stringify(buttonsOf(tree).map(labelOf)))
     await restores[0].props.onClick({})
     tree = await render()
