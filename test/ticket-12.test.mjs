@@ -83,22 +83,35 @@ const withLocalStorage = fn => async () => {
 
 // --------------------------- 1（故事 2/13）结构行也显示路径与上下堆叠的旧新值
 
-await check('侧栏：结构改动行同样显示路径与上下堆叠的旧值新值，长值按需分块读取', withLocalStorage(async () => {
+await check('侧栏：集合开场白改动按条目变更卡片展示（取消整段数组裸 JSON），单条超长开场白按需分块读取', withLocalStorage(async () => {
   const client = await loadClient('structural-values')
   const fake = fakeReactOf('structural-values')
   const calls = []
-  // 超过行级 CLIP(400) 才看得见「已读取 N 字符」；真实宿主 64 KB 以上才折成长度标记，这里只验证按需读取。
-  const longText = JSON.stringify(Array.from({ length: 600 }, (_, index) => '开场白' + index))
+  const longText = '新开场首行摘要\n' + '长开场白正文段落内容。'.repeat(6500)
   const entry = {
     seq: 4, at: '2026-11-16T10:00:00.000Z', notifications: 1, unstable: false, origin: 'observe',
     changesTotal: 1, groups: [{ id: 'greetings', label: '开场白', count: 1, open: true }],
     changes: [{
       path: '/alternate_greetings', kind: 'changed', group: 'greetings', structural: true,
       itemsTotal: 1,
-      items: [{ op: 'added', kind: 'value', identity: { kind: 'value', value: '新开场' }, indexTo: 0, preview: '新开场' }],
+      items: [{ op: 'added', kind: 'value', identity: { kind: 'value', value: longText }, indexTo: 1, preview: longText.slice(0, 120) }],
       from: { present: true, value: ['旧开场'] },
-      // 单侧超 64 KB 时宿主只回长度标记：界面不许把它当正文内联。
-      to: { present: true, omitted: longText.length, json: true },
+      to: { present: true, omitted: longText.length + 20, json: true },
+    }],
+    entryCards: [{
+      cardId: '/alternate_greetings#@+1',
+      aggregated: true,
+      group: 'greetings',
+      kind: 'added',
+      path: '/alternate_greetings/1',
+      containerPath: '/alternate_greetings',
+      from: { present: false },
+      to: { present: true, omitted: longText.length, json: false },
+      entry: { titleFrom: '', titleTo: '新开场首行摘要', hintFrom: '', hintTo: '', idFrom: '', idTo: '2', indexFrom: null, indexTo: 1, moved: false },
+      identityPreview: longText.slice(0, 400) + ' …',
+      identityLength: longText.length,
+      restoreTarget: { path: '/alternate_greetings', item: { op: 'added', kind: 'value', indexTo: 1 } },
+      fields: [],
     }],
   }
   const ui = {
@@ -115,7 +128,7 @@ await check('侧栏：结构改动行同样显示路径与上下堆叠的旧值�
       if (name === 'card-diff:value') {
         const offset = args.offset || 0
         const chunk = longText.slice(offset, offset + 4096)
-        return { present: true, text: chunk, next: offset + chunk.length < longText.length ? offset + chunk.length : null, total: longText.length, json: true }
+        return { present: true, text: chunk, next: offset + chunk.length < longText.length ? offset + chunk.length : null, total: longText.length, json: false }
       }
       throw new Error('未预期的处理器：' + name)
     },
@@ -124,28 +137,28 @@ await check('侧栏：结构改动行同样显示路径与上下堆叠的旧值�
   }
   let tree = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 's12' }), 'panel-structural')
   let text = textOfTree(tree)
-  assert.match(text, /\/alternate_greetings/, '结构行必须显示字段路径：' + text.slice(0, 300))
-
-  const sides = flatten(tree).filter(node => node && typeof node === 'object' && node.props && node.props['data-side'])
-  assert.deepEqual(sides.map(node => node.props['data-side']), ['from', 'to'], '旧值新值上下堆叠，顺序先是旧值：' + JSON.stringify(sides.map(node => node.props['data-side'])))
-  assert.match(textOfTree(sides[0]), /旧开场/, '旧值必须显示：' + textOfTree(sides[0]))
-  assert.match(textOfTree(sides[1]), new RegExp(String(longText.length) + ' 字符'), '折叠的右侧如实报长度：' + textOfTree(sides[1]))
-  // 语义条目列表与单条恢复都要留着：结构行不是只显示原值。
-  assert.match(text, /条目结构/, '条目总数照旧显示')
-  assert.match(text, /新开场/, '语义条目列表照旧显示')
+  assert.match(text, /开场白 #2 · 新开场首行摘要/, '开场白按条目变更卡片显示序号与首行摘要：' + text.slice(0, 300))
+  assert.doesNotMatch(text, /\["旧开场"\]/, '不再把整段数组 JSON 字符串挂在侧栏')
   assert.ok(buttonsOf(tree).some(node => /恢复这条旧值/.test(labelOf(node))), '单条恢复入口照旧在')
 
+  // 默认收起详情：点开卡片后按单条目分块读取超长正文
+  const summaryNode = flatten(tree).find(n => n?.type === 'summary' && /开场白 #2/.test(textOfTree(n)))
+  assert.ok(summaryNode, '开场白条目变更卡片可点击展开')
+  await summaryNode.props.onClick({ preventDefault() {} })
+  tree = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 's12' }), 'panel-structural')
+
   const readButton = buttonsOf(tree).find(node => /读取完整值（/.test(labelOf(node)))
-  assert.ok(readButton, '折叠的结构值必须有按需读取入口：' + JSON.stringify(buttonsOf(tree).map(labelOf)))
+  assert.ok(readButton, '折叠的单条长开场白必须有按需读取入口：' + JSON.stringify(buttonsOf(tree).map(labelOf)))
   assert.match(labelOf(readButton), new RegExp(String(longText.length)), '按钮写明要读多少字符')
   await readButton.props.onClick({})
+  await new Promise(resolve => setTimeout(resolve, 10))
   tree = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 's12' }), 'panel-structural')
   text = textOfTree(tree)
   assert.match(text, new RegExp('已读取 ' + longText.length + ' 字符'), '按需读取后显示真实长度：' + text.slice(0, 400))
   const reads = calls.filter(([name]) => name === 'card-diff:value')
   assert.ok(reads.length >= 2, '长值必须分块读，不许一次全搬：' + reads.length)
-  assert.ok(reads.every(([, args]) => args.card === CARD && args.seq === 4 && args.path === '/alternate_greetings' && args.side === 'to'),
-    '分块读参数要落在同一条结构改动上：' + JSON.stringify(reads.map(([, args]) => args)))
+  assert.ok(reads.every(([, args]) => args.card === CARD && args.seq === 4 && args.cardId === '/alternate_greetings#@+1' && args.side === 'to'),
+    '分块读参数精确落在单条开场白卡片上：' + JSON.stringify(reads.map(([, args]) => args)))
   fake.unmount()
 }))
 
@@ -194,12 +207,12 @@ const realCase = body => async () => {
   } finally { await rm(dir, { recursive: true, force: true }) }
 }
 
-await check('真 handle + 真 client：窗口内两次写入合并成一条，界面写「本条含 2 次写入」，结构旧新值分块读', realCase(async ({ host }) => {
-  const bigArray = Array.from({ length: 7000 }, (_, index) => '开场白条目' + String(index).padStart(4, '0'))
+await check('真 handle + 真 client：窗口内两次写入合并成一条，界面写「本条含 2 次写入」，单条超 64 KB 开场白分块读不破 RPC', realCase(async ({ host }) => {
+  const hugeGreeting = '第一章：星海启航\n' + '漫长的航行日志段落，记录着深空星门坐标与船员值守纪要。\n'.repeat(2800)
   const client = await loadClient('real-handle')
   const fake = fakeReactOf('real-handle')
-  // 同一个合并窗口内两次写入：一次结构（整段数组），一次单字段。
-  host.setField(CARD, '/data/alternate_greetings', bigArray)
+  // 同一个合并窗口内两次写入：一次集合（含超 64 KB 单条开场白），一次单字段。
+  host.setField(CARD, '/data/alternate_greetings', ['短开场白', hugeGreeting])
   host.setField(CARD, '/data/description', '新说明')
   await new Promise(resolve => setTimeout(resolve, 80))
 
@@ -217,54 +230,52 @@ await check('真 handle + 真 client：窗口内两次写入合并成一条，�
   let text = textOfTree(tree)
   assert.match(text, /本条含 2 次写入/, '真实合并出来的次数要如实显示：' + text.slice(0, 400))
 
-  // 开场白组默认折叠（只有核心组展开）：先点开它，否则看不到结构行。
+  // 开场白组默认折叠（只有核心组展开）：先点开它，看到可读开场白卡片而非整段数组裸 JSON。
   const greetings = buttonsOf(tree).find(node => /开场白/.test(labelOf(node)) && node.props['aria-expanded'] === false)
   assert.ok(greetings, '开场白组默认折叠，先展开它')
   await greetings.props.onClick({ preventDefault() {} })
   tree = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 's12' }), 'panel-real')
   text = textOfTree(tree)
-  // 两条改动（单字段 + 结构）各有旧新两侧：结构行不再是「只有条目清单」。
-  const sides = flatten(tree).filter(node => node && typeof node === 'object' && node.props && node.props['data-side'])
-  assert.equal(sides.length, 4, '两条改动各有上下堆叠的旧值与新值：' + JSON.stringify(sides.map(node => node.props['data-side'])))
-  assert.ok(sides.some(node => /（空数组）/.test(textOfTree(node))), '结构行旧侧如实说「空数组」，不是省略：' + textOfTree(sides[0]).slice(0, 120))
-  assert.ok(sides.some(node => /字符/.test(textOfTree(node))), '结构行新侧折叠时如实报长度：' + sides.map(textOfTree).join(' | ').slice(0, 200))
+  assert.match(text, /开场白 #2 · 第一章：星海启航/, '开场白按条目变更卡片显示序号与首行摘要')
+  assert.doesNotMatch(text, /\["短开场白"/, '侧栏不渲染整段数组裸 JSON')
+
+  const cardSummary = flatten(tree).find(n => n?.type === 'summary' && /开场白 #2/.test(textOfTree(n)))
+  assert.ok(cardSummary, '可点击展开超长开场白卡片详情')
+  await cardSummary.props.onClick({ preventDefault() {} })
+  tree = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 's12' }), 'panel-real')
 
   const readButton = buttonsOf(tree).find(node => /读取完整值（/.test(labelOf(node)))
-  assert.ok(readButton, '真实宿主下结构大值也必须给按需读取：' + JSON.stringify(buttonsOf(tree).map(labelOf).slice(0, 20)))
+  assert.ok(readButton, '真实宿主下超 64 KB 单条开场白必须给按需读取：' + JSON.stringify(buttonsOf(tree).map(labelOf).slice(0, 20)))
   await readButton.props.onClick({})
+  await new Promise(resolve => setTimeout(resolve, 20))
   tree = await fake.render(fake.React.createElement(client.Panel, { ui, visible: true, gameId: 's12' }), 'panel-real')
   text = textOfTree(tree)
   assert.match(text, /已读取 \d+ 字符/, '按需读取后要显示读到的长度：' + text.slice(0, 400))
 
-  // 全屏并排层复用同一套：结构行也能按需读整段旧新值（原先这里连按钮都没有）。
+  // 全屏并排层同样按开场白条目卡片读取单条差异。
   const overlays = []
   const overlayUi = { ...ui, openOverlay: options => { overlays.push(options); return { close() {} } } }
   tree = await fake.render(fake.React.createElement(client.Panel, { ui: overlayUi, visible: true, gameId: 's12' }), 'panel-real')
   const enlarge = buttonsOf(tree).find(node => /放大查看（全屏并排）/.test(labelOf(node)))
-  assert.ok(enlarge, '基线与记录两版要能打开全屏并排：' + JSON.stringify(buttonsOf(tree).map(labelOf).slice(0, 20)))
+  assert.ok(enlarge, '基线与记录两版要能打开全屏并排')
   await enlarge.props.onClick({ preventDefault() {} })
-  await new Promise(resolve => setTimeout(resolve, 0))
+  await new Promise(resolve => setTimeout(resolve, 10))
   assert.equal(overlays.length, 1, '必须真的走宿主 openOverlay')
   tree = await fake.render(overlays[0].render({ close: () => {} }), 'overlay-structural')
-  // 全屏层同样只有核心组展开：开场白组要先点开。
   const overlayGreetings = buttonsOf(tree).find(node => /开场白/.test(labelOf(node)) && node.props['aria-expanded'] === false)
   assert.ok(overlayGreetings, '全屏层的开场白组默认折叠，先展开它')
   await overlayGreetings.props.onClick({ preventDefault() {} })
   tree = await fake.render(overlays[0].render({ close: () => {} }), 'overlay-structural')
-  // 只点「结构行那一条」的读取入口：同层里还有单字段行的同名按钮。
-  const structuralSection = flatten(tree).find(node => node && typeof node === 'object' && node.props?.['data-compare-path'] === '/alternate_greetings')
-  assert.ok(structuralSection, '全屏层的结构改动行必须在：' + JSON.stringify(flatten(tree).filter(node => node?.props?.['data-compare-path']).map(node => node.props['data-compare-path'])))
-  const overlayRead = buttonsOf(structuralSection).find(node => /并排读取差异/.test(labelOf(node)))
-  assert.ok(overlayRead, '全屏层的结构行也要有按需读取入口：' + JSON.stringify(buttonsOf(structuralSection).map(labelOf)))
-  await overlayRead.props.onClick({})
+  const expandAll = buttonsOf(tree).find(node => labelOf(node).trim() === '全部展开')
+  await expandAll.props.onClick({ preventDefault() {} })
+  await new Promise(resolve => setTimeout(resolve, 20))
   tree = await fake.render(overlays[0].render({ close: () => {} }), 'overlay-structural')
-  assert.ok(calls.some(([name, args]) => name === 'card-diff:compare-text' && args.path === '/alternate_greetings'),
-    '全屏层读的是同一条结构改动的可读差异：' + JSON.stringify(calls.filter(([name]) => name === 'card-diff:compare-text').map(([, args]) => args.path)))
+  assert.ok(calls.some(([name, args]) => name === 'card-diff:compare-text' && args.cardId === '/alternate_greetings#@+1'),
+    '全屏层按单条开场白卡片读取可读差异')
 
   const reads = calls.filter(([name]) => name === 'card-diff:value')
-  assert.ok(reads.length >= 2, '96 KB 级的数组必须分块读，不许一次全搬：' + reads.length)
-  assert.ok(reads.every(([, args]) => args.path === '/alternate_greetings' && args.side === 'to'), '只读这一条改动的同一侧')
-  // 宿主替身按真实限额抛错（参数 256 KB / 返回 4 MB）；能跑完就等于没破限额，这里再把观测到的上限固定下来。
+  assert.ok(reads.length >= 2, '超 64 KB 的单条开场白必须分块读，不许一次全搬：' + reads.length)
+  assert.ok(reads.every(([, args]) => args.cardId === '/alternate_greetings#@+1' && args.side === 'to'), '只读这一张开场白卡片的同一侧')
   assert.ok(host.maxResult <= 4 * 1024 * 1024, '返回最大值必须在 4 MB 内：' + host.maxResult)
   fake.unmount()
 }))

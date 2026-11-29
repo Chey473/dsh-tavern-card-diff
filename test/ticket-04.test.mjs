@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { createFakeHost } from './fake-tavern.mjs'
-import { createReact, textOfTree, buttonsOf, labelOf } from './fake-react.mjs'
+import { createReact, textOfTree, buttonsOf, labelOf, flatten } from './fake-react.mjs'
 import { apply as pluginApply } from '../lib/index.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -732,7 +732,7 @@ await check('侧栏：冲突时展示新差异并要求确认，不重复写', a
   fake.unmount()
 })
 
-await check('侧栏：世界书条目给出 unsupported 说明，不提供确认写回入口', async () => {
+await check('侧栏：内置世界书直接显示无歧义只读说明，不渲染任何恢复按钮或勾选框，零写卡', async () => {
   const fake = createReact()
   const loaded = await loadClient('worldbook')
   const client = loaded.factory(() => fake.React).__test
@@ -753,28 +753,22 @@ await check('侧栏：世界书条目给出 unsupported 说明，不提供确认
       if (name === 'card-diff:timeline') {
         return { card: args.card, baseline: { revision: 0, origin: 'first-capture', at: '2026-11-15T09:00:00.000Z', seq: 0 }, baselineSeq: 0, entries: [worldbookEntry], gaps: [], badLines: 0, cursor: null, total: 1, readableFrom: 1, replayable: true }
       }
-      if (name === 'card-diff:preview') {
-        return {
-          card: CARD, seq: 1, path: args.path, action: 'set', expectedRevision: 7, located: null, via: [], candidates: null,
-          current: { present: true, value: '设定一改' }, target: { present: true, value: '设定一' },
-          covered: { changes: 1 }, diff: { rows: [], windowed: false, next: null },
-          writable: { ok: false, code: 'unsupported', message: '公开接口不支持写回内置世界书条目（updateCardRaw 对 character_book / world_book 一律拒绝），Tavern 没有暴露世界书写入口，本插件也不绕内部数据写' },
-        }
+      if (name === 'card-diff:text') {
+        return { card: CARD, seq: 1, path: args.path, rows: [], windowed: false, next: null }
       }
       throw new Error('未预期的处理器：' + name)
     },
     openOverlay() { return { close() {} } },
   }
 
-  let tree = await renderPanel(ui, client, fake)
-  await buttonsOf(tree).find(node => /恢复这条旧值|恢复/.test(labelOf(node))).props.onClick({ preventDefault() {} })
-  await new Promise(resolve => setTimeout(resolve, 0))
-  tree = await renderPanel(ui, client, fake)
-
+  const tree = await renderPanel(ui, client, fake)
   const text = textOfTree(tree)
-  assert.match(text, /不支持|公开接口/, '必须明确说明不支持：' + text.slice(0, 400))
-  assert.ok(!buttonsOf(tree).some(node => /确认恢复/.test(labelOf(node))), '不支持时不得给确认写回入口')
-  assert.equal(calls.filter(([name]) => name === 'card-diff:restore').length, 0)
+  assert.match(text, /宿主接口暂未开放世界书写回（可展开查看或复制内容）/, '必须直接显示无歧义只读提示：' + text.slice(0, 400))
+  assert.ok(!buttonsOf(tree).some(node => /恢复这条旧值|确认恢复|收起预览/.test(labelOf(node))), '世界书不得渲染任何恢复按钮')
+  assert.ok(!/恢复预览|加入整组恢复/.test(text), '世界书不得渲染恢复预览框或加入整组恢复文案')
+  const checkboxes = flatten(tree).filter(node => node && typeof node === 'object' && node.type === 'input' && node.props?.type === 'checkbox')
+  assert.equal(checkboxes.length, 0, '世界书不得渲染整组恢复勾选框')
+  assert.equal(calls.filter(([name]) => name === 'card-diff:restore' || name === 'card-diff:preview').length, 0)
   fake.unmount()
 })
 

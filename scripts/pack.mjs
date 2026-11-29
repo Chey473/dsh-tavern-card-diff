@@ -14,6 +14,7 @@ export const RUNTIME_FILES = Object.freeze([
   'lib/client.js',
   'lib/pointer.mjs',
   'lib/diff.mjs',
+  'lib/entry-cards.mjs',
   'lib/working-compare.mjs',
   'lib/text.mjs',
   'lib/markdown.mjs',

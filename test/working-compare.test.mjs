@@ -97,11 +97,11 @@ test('切片1：世界书、正则、脚本统一按单条目聚合，保留核�
   const res = await host.call('card-diff:compare-cards', { left: CARD_A, right: CARD_B })
   assert.equal(res.mode, 'fast')
 
-  // 核心与开场白保持原有非聚合行
+  // 核心字段保持原有非聚合行，备选开场白纳入单条目聚合（相同开场白自动配对隐藏，仅右新增独立成卡片）
   const desc = res.changes.find(c => c.path === '/description')
   assert.ok(desc && !desc.aggregated && desc.group === 'core')
-  const greet = res.changes.find(c => c.path === '/alternate_greetings')
-  assert.ok(greet && greet.group === 'greetings' && !greet.aggregated)
+  const greet = res.changes.find(c => c.group === 'greetings')
+  assert.ok(greet && greet.aggregated && greet.kind === 'added')
 
   // 世界书书级元数据保持原有行
   const bookName = res.changes.find(c => c.path === '/character_book/name')
