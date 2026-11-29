@@ -1,0 +1,23 @@
+name: Check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run deterministic checks
+        run: npm run check
+      - name: Run full test suite (parallel)
+        env:
+          TEST_CONCURRENCY: 2
+        run: npm run test:fast
+      - name: Build upload ZIP
+        run: npm run pack

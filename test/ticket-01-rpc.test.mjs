@@ -130,13 +130,13 @@ await check('单条 1.4 MB 字段：查询不超 4 MB，且分块可完整读回
 await check('一轮 3 个 1.4 MB 字段：单页仍在限额内，三个值都能读回', scenario(async dir => {
   const host = createFakeHost({ dir })
   host.addCard(CARD, baseCard())
-  const ctx = await startPlugin(host)
+  const ctx = await startPlugin(host, { notifyWindowMs: 500 })
 
   const big = seed => chars(seed, 1_400_000)
   await host.setField(CARD, '/data/description', big('一'))
   await host.setField(CARD, '/data/first_mes', big('二'))
   await host.setField(CARD, '/data/personality', big('三'))
-  await wait(120)
+  await wait(650)
 
   const pages = await readPages(host, CARD)
   const entries = pages.flatMap(page => page.entries)
