@@ -9,6 +9,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createFakeHost } from './fake-tavern.mjs'
 import { createReact, textOfTree, buttonsOf, labelOf, flatten } from './fake-react.mjs'
 import { apply as pluginApply } from '../lib/index.mjs'
+import { locate } from '../lib/restore.mjs'
+
+test('恢复定位拒绝历史中重复、当前仅剩一份的开场白', () => {
+  const result = locate({ alternate_greetings: ['同句', '同句'] }, { alternate_greetings: ['同句'] }, '/alternate_greetings/1')
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'ambiguous')
+  assert.equal(result.at, '/alternate_greetings/1')
+})
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CARD = '/cards/alice.json'

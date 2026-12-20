@@ -240,7 +240,7 @@ await check('索引确实不存在（初装）：仍按默认开启采集并建�
   assert.equal(overview.settings.error, '')
   assert.equal(host.notifyCount(), 1, '初装要订阅')
   const timeline = await host.call('card-diff:timeline', { card: CARD })
-  assert.ok(timeline.baseline, '初装要建首采基线：' + JSON.stringify(timeline.baseline))
+  assert.equal(timeline.baseline, null, '初装未修改卡不应建首采基线：' + JSON.stringify(timeline.baseline))
   await host.setField(CARD, '/data/description', '新说明')
   await wait(120)
   assert.equal((await host.call('card-diff:timeline', { card: CARD })).entries.length, 1, '初装采集正常')

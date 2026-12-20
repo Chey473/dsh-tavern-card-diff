@@ -284,6 +284,8 @@ await check('未来格式：不读正文、不写卡、不覆盖索引，只留�
     ['card-diff:changes', { card: CARD, seq: 1, path: '' }],
     ['card-diff:compare', { card: CARD, from: 0, to: 1 }],
     ['card-diff:value', { card: CARD, seq: 1, path: '/description', side: 'from' }],
+    ['card-diff:annotate', { card: CARD, seq: 1, annotation: '不应写入' }],
+    ['card-diff:set-hidden', { card: CARD, seq: 1, hidden: true }],
   ]) {
     let refused = ''
     try { await host.call(name, args) } catch (error) { refused = String(error?.message || error) }
@@ -376,11 +378,11 @@ await check('数据区尊重实际 DSH home：config.dataDir > profileContext.ho
   await pluginApply(ctx, { notifyWindowMs: 20, checkpointEvery: 999 })
   await host.setField(CARD, '/data/description', 'D2')
   await new Promise(resolve => setTimeout(resolve, 120))
-  const root = path.join(home, 'profile-data', 'tavern', 'card-diff')
+  const root = path.join(home, 'profile-data', 'tavern', 'data', 'card-history')
   // 重装/升级只换插件目录：历史必须落在插件目录之外，否则换一版就全丢。
   assert.equal(path.resolve(root).startsWith(path.resolve(root0)), false, '数据区不得落在插件目录里：' + root)
   assert.deepEqual(await readdir(path.join(root, 'history')), [shardOf(CARD)], '历史分片必须写在实际 home 下')
-  assert.equal(JSON.parse(await readFile(path.join(root, 'plugin-data.json'), 'utf8')).schemaVersion, SCHEMA_VERSION)
+  assert.equal(JSON.parse(await readFile(path.join(root, 'index.json'), 'utf8')).schemaVersion, SCHEMA_VERSION)
   ctx.disposeAll()
 }))
 

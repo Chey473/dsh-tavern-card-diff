@@ -125,8 +125,7 @@ await check('先采集成功基线，再记录变更；旧新值与缺失/null �
 
   const initial = await host.call('card-diff:overview')
   assert.equal(initial.cards.length, 1)
-  assert.equal(initial.cards[0].baseline.origin, 'first-capture', '启动时应采集首份基线')
-  assert.equal(initial.cards[0].baseline.revision, 0)
+  assert.equal(initial.cards[0].baseline, null, '未修改卡启动时不应创建首采基线')
   assert.equal(initial.cards[0].entries, 0)
 
   await host.setField(CARD, '/data/description', '新说明')

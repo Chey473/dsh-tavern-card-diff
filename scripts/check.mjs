@@ -59,6 +59,7 @@ if (JSON.stringify(libFiles) !== JSON.stringify(packedLibs)) {
 console.log('OK')
 
 // 4. 快速确定性回归子集（兼容守卫 + 打包清单 + 主题令牌 + 双端标签一致性）
+runStep('共享历史来源、摘要与回放恢复', process.execPath, ['scripts/history-sync.mjs'])
 runStep('兼容性守卫', process.execPath, ['test/compatibility.test.mjs'])
 runStep('打包/主题/双端标签确定性回归', process.execPath, [
   '--test',

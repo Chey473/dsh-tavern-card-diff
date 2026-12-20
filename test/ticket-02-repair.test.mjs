@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { createFakeHost } from './fake-tavern.mjs'
 import { apply as pluginApply } from '../lib/index.mjs'
+import { createStore } from '../lib/store.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const results = []
@@ -60,6 +61,16 @@ const entryOf = (uid, content) => ({ uid, keys: ['k' + uid], content })
 const lastEntry = timeline => timeline.entries[timeline.entries.length - 1]
 
 /** 手写一行历史：只用于构造正常 diff 不会产生的坏行 / 部分写入行。 */
+async function seedBaseline(dir, body) {
+  const host = createFakeHost({ dir })
+  const store = createStore({ dir, host: {
+    readIndex: () => host.tavern.readPluginData(),
+    saveIndex: data => host.tavern.savePluginData({ data }),
+  } })
+  await store.load()
+  await store.setBaseline(CARD, { body: body.data || body, revision: 0 }, 'first-capture')
+}
+
 async function appendRawEntry(dir, card, changes, { seq = 1, revision = 1 } = {}) {
   const folders = (await readdir(path.join(dir, 'history'), { withFileTypes: true }))
     .filter(item => item.isDirectory()).map(item => item.name)
@@ -362,6 +373,7 @@ await check('坏删除行保持可见，且状态不被推进一半', scenario(a
   host.addCard(CARD, wrap({ name: '卡', tags: ['a', 'b'], description: 'D1' }))
   let ctx = await startPlugin(host)
   ctx.disposeAll()
+  await seedBaseline(dir, wrap({ name: '卡', tags: ['a', 'b'], description: 'D1' }))
 
   await appendRawEntry(dir, CARD, [
     { path: '/tags/1', kind: 'removed', group: 'core', from: { present: true, value: 'b' }, to: { present: false } },
@@ -390,6 +402,7 @@ await check('同批结构补丁覆盖住的幂等删除被容忍，其余删除�
   host.addCard(CARD, wrap({ name: '卡', tags: ['a', 'b', 'c'] }))
   let ctx = await startPlugin(host)
   ctx.disposeAll()
+  await seedBaseline(dir, wrap({ name: '卡', tags: ['a', 'b', 'c'] }))
 
   // 结构补丁把 /tags 整体换成更短的数组；随后那条删除指向已被替换掉的旧下标 → 幂等 no-op。
   await appendRawEntry(dir, CARD, [

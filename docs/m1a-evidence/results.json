@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-16",
+  "runtimeCommit": "08d263da9e0f27bb98226d410795dc6181ef9f6e",
+  "workshopCommit": "893f206a066c5e51118d293c549e5d440fdd0208",
+  "tavern": "3.5.0",
+  "zipSha256": {
+    "diff": "58bd9a925f38c13b4b219bfa2a69158a63823a7cbbf6ccfc8dcc6afc4a9056ef",
+    "workshop": "0adcbf458a804443b0ad7a8fc681f27452fcc5fdafc7fad4de48647b067e6349"
+  },
+  "cases": [
+    {
+      "order": [
+        "workshop",
+        "diff"
+      ],
+      "mode": "conflict",
+      "passed": true,
+      "cleaned": true,
+      "steps": [
+        "首次启动",
+        "加入第二插件",
+        "冲突拒绝，旧索引和分片保留"
+      ]
+    },
+    {
+      "order": [
+        "diff",
+        "workshop"
+      ],
+      "mode": "future",
+      "passed": true,
+      "cleaned": true,
+      "steps": [
+        "首次启动",
+        "加入第二插件",
+        "确认单一会话和首位领导者",
+        "未来格式只读保源"
+      ],
+      "first": "diff",
+      "leader": "diff",
+      "frozen": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "order": [
+        "workshop",
+        "diff"
+      ],
+      "mode": "reverse",
+      "passed": true,
+      "cleaned": true,
+      "steps": [
+        "首次启动",
+        "加入第二插件",
+        "确认单一会话和首位领导者",
+        "旧索引升级与分片原字节一致",
+        "共存写入一次",
+        "卸载原领导者并确认接管",
+        "接管后继续写入",
+        "真实进程重启",
+        "原有分片逐字节复核"
+      ],
+      "first": "workshop",
+      "leader": "workshop",
+      "takeover": "diff",
+      "replayed": 1,
+      "bookEntries": 2
+    },
+    {
+      "order": [
+        "diff",
+        "workshop"
+      ],
+      "mode": "forward",
+      "passed": true,
+      "cleaned": true,
+      "steps": [
+        "首次启动",
+        "加入第二插件",
+        "确认单一会话和首位领导者",
+        "旧索引升级与分片原字节一致",
+        "共存写入一次",
+        "卸载原领导者并确认接管",
+        "接管后继续写入",
+        "真实进程重启",
+        "原有分片逐字节复核"
+      ],
+      "first": "diff",
+      "leader": "diff",
+      "takeover": "workshop",
+      "replayed": 1,
+      "bookEntries": 2
+    },
+    {
+      "order": [
+        "diff",
+        "workshop"
+      ],
+      "mode": "browser",
+      "passed": true,
+      "cleaned": true,
+      "steps": [
+        "首次启动",
+        "加入第二插件",
+        "确认单一会话和首位领导者",
+        "旧索引升级与分片原字节一致",
+        "工坊双目标编辑、标注、隐藏与恢复",
+        "独立面板共存提示与基线选择、工具栏对齐",
+        "卸载接管，重启回放双目标并核对标注及原始分片"
+      ],
+      "first": "diff",
+      "leader": "diff",
+      "chrome": "158.0.8127.108",
+      "actions": 48,
+      "origins": [
+        [
+          "manual",
+          "manual",
+          "restore",
+          "manual"
+        ],
+        [
+          "manual",
+          "manual",
+          "manual",
+          "restore"
+        ]
+      ],
+      "notice": "workshop",
+      "centres": [
+        32.1953125,
+        32.1953125,
+        32.1875,
+        32.1875,
+        32.1875,
+        32.1875
+      ],
+      "takeover": "workshop",
+      "replayed": 3
+    }
+  ]
+}

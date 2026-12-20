@@ -1,0 +1,64 @@
+{
+  "source": "dsh-tavern-card-diff",
+  "commit": "fd7c32a818cc083db431630e5b59369f67346de4",
+  "protocolVersion": 1,
+  "schemaVersion": 2,
+  "sha256": {
+    "LICENSE": "0a6b2e2bdb38f96e89dd5a7b8b2c9a54404bac26e59642d17e8ed7b8a4a335cf",
+    "lib/history-core.mjs": "b6d6433b6dba6d2f3f1e50f7989eae9f4ef44d226fad8712da4c9cd2f3326b09",
+    "lib/diff.mjs": "e1372e73e3ce7dfcf81793355d819dd4703690eb9656c10ba3e1bfce705c77f4",
+    "lib/entry-cards.mjs": "612bc4361d2940c331b35aedd2c4bab0622ff7b33a29dd01a7c49993e7b6280e",
+    "lib/pointer.mjs": "f0bba9bff8fee81954b9a9bfac9a79a6c7763c5b09136992d8faba48e38fbe64",
+    "lib/text.mjs": "2b186f69008ccba6fe4e7da15a4d0680c76376ae9efadad7212a924c3d4b34a4",
+    "lib/working-compare.mjs": "1d392887847337c0ba38dc702721e3757f66d881fe65b0a4f004ac3d2f8eb243",
+    "lib/store.mjs": "dd87a81101eb1031798e3fd22cdae7a779990600ac66c1357ca6b9d71db238b4",
+    "lib/history-migration.mjs": "268af6276b275c516f4f8547a8a68c646797af0fa9adfed65b981b66530af024",
+    "lib/history-resources.mjs": "fa8c0df643ef766433ffe3ded28037ea60963fe630142acb5e0972f147e50b49",
+    "lib/history-runtime.mjs": "3e2618179e21ef540857dff83368fa3efc94c80efccdfec2d1c660e7b9ec009d",
+    "lib/history-session.mjs": "137daf4e8ac04c90663e54e3f759aec51e37edb3d3ddc109d700ed6a6d3e1499"
+  },
+  "election": "同一进程按数据目录排队，协议高者优先，同版先到者优先。卸载时先结算再交接。",
+  "replay": {
+    "baseline": {
+      "name": "初稿"
+    },
+    "changes": [
+      {
+        "path": "/name",
+        "from": {
+          "present": true,
+          "value": "初稿"
+        },
+        "to": {
+          "present": true,
+          "value": "定稿"
+        }
+      }
+    ],
+    "current": {
+      "name": "定稿"
+    }
+  },
+  "restore": {
+    "target": {
+      "kind": "card",
+      "cardPath": "cards/sample.json"
+    },
+    "operations": [
+      {
+        "path": "/name",
+        "expected": {
+          "present": true,
+          "value": "定稿"
+        },
+        "value": {
+          "present": true,
+          "value": "初稿"
+        },
+        "structural": false,
+        "kind": "changed",
+        "via": []
+      }
+    ]
+  }
+}

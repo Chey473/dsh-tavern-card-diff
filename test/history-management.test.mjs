@@ -230,3 +230,12 @@ test('清除包括确认后新增记录和窗口，后续存卡从执行时工�
   assert.equal((await timeline(host, source)).total, 0)
   assert.equal(host.calls.includes('updateCardRaw'), false)
 }))
+
+test('批量清理遇到待写窗口时跳过且不冲刷历史', setup(async host => {
+  await host.setField(target, '/description', '待写但尚未落盘')
+  const result = await rpc(host, 'bulk-delete-empty', { confirm: true })
+  assert.equal(result.deleted.includes(target), false)
+  assert.ok(result.skipped.some(item => item.card === target && /待写/.test(item.reason)))
+  const index = await host.tavern.readPluginData()
+  assert.equal(index.cards[target], undefined)
+}))

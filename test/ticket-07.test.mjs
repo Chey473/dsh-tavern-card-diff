@@ -259,6 +259,8 @@ await check('索引写失败也反馈：待写与丢弃照常可查，索引删�
   const saved = await host.call('card-diff:timeline', { card: CARD })
   assert.equal(saved.entries.length, 3)
 
+  // 先卸载旧实例，否则同进程选主会复用旧内存，不能验证冷启动重建。
+  ctx.disposeAll()
   // 索引整份删掉：重启后必须从分片重建出同一份历史，且不重复追加。
   await rm(host.indexPath(), { force: true })
   const restarted = createFakeHost({ dir })
@@ -282,7 +284,6 @@ await check('索引写失败也反馈：待写与丢弃照常可查，索引删�
   assert.deepEqual(later.entries.map(entry => entry.changes[0].to.value), ['D2', 'D3', 'D4', 'D5'], '重建后不得重放旧记录')
   const again = await restarted.call('card-diff:overview')
   assert.equal(again.health.pending.count, 0, '重建后没有待写：' + JSON.stringify(again.health.pending))
-  ctx.disposeAll()
   ctx2.disposeAll()
 }))
 

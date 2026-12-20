@@ -1,0 +1,20 @@
+{
+  "source": "dsh-tavern-charcard-workshop",
+  "sourcePath": "src/host/history/",
+  "commit": "48384331f53874133dcd493369eda5e091359ff2",
+  "sha256": {
+    "LICENSE": "0a6b2e2bdb38f96e89dd5a7b8b2c9a54404bac26e59642d17e8ed7b8a4a335cf",
+    "lib/history-core.mjs": "9310690865f72a43dd0dd6cb5bcd8379747ce3d134064b043a9fd23de0f24bde",
+    "lib/diff.mjs": "e1372e73e3ce7dfcf81793355d819dd4703690eb9656c10ba3e1bfce705c77f4",
+    "lib/entry-cards.mjs": "612bc4361d2940c331b35aedd2c4bab0622ff7b33a29dd01a7c49993e7b6280e",
+    "lib/pointer.mjs": "f0bba9bff8fee81954b9a9bfac9a79a6c7763c5b09136992d8faba48e38fbe64",
+    "lib/text.mjs": "2b186f69008ccba6fe4e7da15a4d0680c76376ae9efadad7212a924c3d4b34a4",
+    "lib/working-compare.mjs": "1d392887847337c0ba38dc702721e3757f66d881fe65b0a4f004ac3d2f8eb243",
+    "lib/store.mjs": "f53ef5d2635fc61d04653dbc28314481b8502a62f6ebd7ba9f363d8966d3d8ad",
+    "lib/history-migration.mjs": "aaeea8432a6d652d9f678cc27f24de1171e5096dc6b21b4dc151fd504188853b",
+    "lib/history-resources.mjs": "388b40279f949d49eeeb448d4e56691c7fd56bfa9271c98c376b748ef11570a2",
+    "lib/history-runtime.mjs": "87819f32c378e621d3b212b6c838722308c42a827c4bc58d676c1a0bcef07cbb",
+    "lib/history-session.mjs": "137daf4e8ac04c90663e54e3f759aec51e37edb3d3ddc109d700ed6a6d3e1499",
+    "lib/observation-cache.mjs": "e04b2588b73dadbc20efd8c53e0f59e3f0ec6687c4547bdb8142c0cc5e13b665"
+  }
+}

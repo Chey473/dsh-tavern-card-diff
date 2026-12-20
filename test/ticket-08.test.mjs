@@ -271,6 +271,7 @@ await check('卡重新出现：撤销孤立，历史原样接着用，孤立标�
   const orphaned = await host.call('card-diff:overview')
   assert.ok(orphaned.cards.find(item => item.card === CARD)?.orphan)
 
+  ctx.disposeAll()
   clock += 3 * 86400000
   host = createFakeHost({ dir })
   host.addCard(CARD, wrap({ name: '卡', description: '第1版', first_mes: '开场', extensions: { tag: 'T0' } }))

@@ -35,6 +35,8 @@ try {
   const cardRow = (tree, card) => flatten(tree).find(node => node.props?.['data-library-card'] === card)
   const summary = () => host.call('card-diff:overview', { summaryOnly: true })
   const row = (data, card) => data.cards.find(item => item.card === card)
+  await host.call('card-diff:baseline', { card: A })
+  await host.call('card-diff:baseline', { card: B })
   const indexBefore = await readFile(host.indexPath())
   await host.setField(A, '/data/character_book/entries/0/content', '新正文')
   await host.setField(B, '/data/description', '乙的改动')

@@ -176,6 +176,7 @@ await check('停用期间外部写盘（revision 不变）：重启记一条带�
   const host = createFakeHost({ dir })
   host.addCard(CARD, { data: { name: 'A', description: '原值', first_mes: '开场' } })
   let ctx = await startPlugin(host)
+  await host.call('card-diff:baseline', { card: CARD })
   await wait(120)
   ctx.disposeAll()
 

@@ -1,0 +1,10 @@
+/LICENSE text eol=lf
+/lib/history-*.mjs text eol=lf
+/lib/observation-cache.mjs text eol=lf
+/lib/diff.mjs text eol=lf
+/lib/entry-cards.mjs text eol=lf
+/lib/pointer.mjs text eol=lf
+/lib/text.mjs text eol=lf
+/lib/working-compare.mjs text eol=lf
+/lib/store.mjs text eol=lf
+/scripts/history-*.json text eol=lf

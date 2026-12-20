@@ -5,10 +5,20 @@ import os from 'node:os'
 import path from 'node:path'
 import { createFakeHost } from './fake-tavern.mjs'
 import { apply as pluginApply } from '../lib/index.mjs'
+import { createStore } from '../lib/store.mjs'
 
 const CARD = '/cards/a.json'
 const wrap = data => ({ spec: 'chara_card_v2', spec_version: '2.0', data })
 const wait = ms => new Promise(r => setTimeout(r, ms))
+async function seedBaseline(dir) {
+  const seedHost = createFakeHost({ dir })
+  const store = createStore({ dir, host: {
+    readIndex: () => seedHost.tavern.readPluginData(),
+    saveIndex: data => seedHost.tavern.savePluginData({ data }),
+  } })
+  await store.load()
+  await store.setBaseline(CARD, { body: { name: '卡', description: 'D1' }, revision: 0 }, 'first-capture')
+}
 let failures = 0
 const results = []
 async function check(label, fn) {
@@ -30,6 +40,7 @@ try {
   host.addCard(CARD, wrap({ name: '卡', description: 'D1' }))
   const ctx = await start(host)
   ctx.disposeAll()
+  await seedBaseline(dir)
 
   // 手写一条旧格式降级行：内联 4000 条 + truncated 6000，没有 degraded、没有 checkpoint。
   const shard = (await readdir(path.join(dir, 'history'), { withFileTypes: true })).filter(i => i.isDirectory())[0]

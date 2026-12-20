@@ -101,3 +101,10 @@ test('清除单卡显示总数与待落盘，确认后仅调用本卡清除', as
   await view.click('确认清除')
   assert.deepEqual(view.writes, [['card-diff:clear-history', { charId: LIVE, confirm: true }]])
 })
+
+test('全库清理只发一次确认后的批量请求', async t => {
+  const view = await panel(t)
+  await view.click('清理空历史')
+  assert.deepEqual(view.writes, [['card-diff:bulk-delete-empty', { confirm: true }]])
+  assert.match(textOfTree(view.tree()), /清理空历史|跳过/)
+})

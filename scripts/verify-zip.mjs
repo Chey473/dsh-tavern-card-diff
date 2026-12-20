@@ -38,6 +38,10 @@ try {
     await mkdir(path.dirname(target), { recursive: true })
     await writeFile(target, data)
   }
+  const installedRoot = path.join(stage, pkg.name)
+  const host = await import(pathToFileURL(path.join(installedRoot, hostEntry)).href)
+  if (typeof host.apply !== 'function') throw new Error('ZIP 宿主入口缺少 apply')
+  await import(pathToFileURL(path.join(installedRoot, 'lib/history-migration.mjs')).href)
   const scanned = await scanUserPlugins(stage, { installed: () => false })
   const found = scanned.plugins.find(item => item.name === pkg.name)
   if (!found) throw new Error('scanUserPlugins 没有认出插件：' + JSON.stringify(scanned.problems))

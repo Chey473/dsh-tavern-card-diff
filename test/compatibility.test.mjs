@@ -56,9 +56,9 @@ test('有效 API 3 经正常公开方法启动并提供基线查询', () => scen
   assert.equal(state.host.notifyCount(), 1)
   const overview = await state.host.call(HANDLERS.overview)
   assert.ok(overview.cards.some(row => row.card === card))
-  assert.ok((await state.host.call(HANDLERS.timeline, { card })).baseline)
+  assert.equal((await state.host.call(HANDLERS.timeline, { card })).baseline, null)
   assert.ok(state.dataCalls.includes('readPluginData'))
-  assert.ok(state.dataCalls.includes('savePluginData'))
+  assert.equal(state.dataCalls.includes('savePluginData'), false)
 }))
 
 test('manifest 声明官方 Tavern 客户端依赖', async () => {
